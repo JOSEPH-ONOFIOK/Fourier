@@ -1,0 +1,39 @@
+"""Share card for X and link previews (1200x630): the hero NFT's one line + the pitch."""
+import json, numpy as np, skia
+d = json.load(open("web/public/hero.json")); M = 16384
+C = np.zeros(M, complex)
+for k, a, b in d["terms"]: C[k % M] = a + 1j * b
+z = np.fft.ifft(C) * M
+W, H = 1200, 630
+surf = skia.Surface(W, H); c = surf.getCanvas()
+c.clear(skia.Color(14, 13, 18))
+stops = np.array([[96, 84, 222], [176, 60, 168], [237, 84, 69], [250, 184, 64]])
+S, ox, oy = 540 / 512, 620, 45
+p = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=1.25, StrokeJoin=skia.Paint.kRound_Join, StrokeCap=skia.Paint.kRound_Cap)
+CH = 48
+for a in range(0, M, CH):
+    t = (a + CH / 2) / M * 3; i = min(2, int(t)); f = t - i
+    col = stops[i] * (1 - f) + stops[i + 1] * f
+    p.setColor(skia.Color(*[int(v) for v in col]))
+    path = skia.Path(); seg = z[a:a + CH + 1] if a + CH < M else np.r_[z[a:], z[:1]]
+    path.moveTo(ox + seg[0].real * S, oy + seg[0].imag * S)
+    for q in seg[1:]: path.lineTo(ox + q.real * S, oy + q.imag * S)
+    c.drawPath(path, p)
+ink = skia.Paint(AntiAlias=True, Color=skia.Color(237, 230, 216)); ring = skia.Paint(AntiAlias=True, Color=skia.Color(232, 105, 46))
+serif = skia.Typeface("Georgia", skia.FontStyle.Normal()); serif_i = skia.Typeface("Georgia", skia.FontStyle.Italic())
+mono = skia.Typeface("Menlo")
+c.drawString("ONE LINE · ONE EQUATION · EVERY PIECE", 64, 150, skia.Font(mono, 15), skia.Paint(AntiAlias=True, Color=skia.Color(237, 230, 216, 150)))
+c.drawString("Your PFP,", 60, 250, skia.Font(serif, 84), ink)
+c.drawString("as one", 60, 345, skia.Font(serif, 84), ink)
+c.drawString("equation.", 60, 440, skia.Font(serif_i, 84), ring)
+c.drawString("z(t) = Σ c", 64, 530, skia.Font(serif_i, 34), ink)
+w = skia.Font(serif_i, 34).measureText("z(t) = Σ c")
+c.drawString("k", 64 + w + 1, 540, skia.Font(serif_i, 22), ink)
+c.drawString(" e", 64 + w + 12, 530, skia.Font(serif_i, 34), ink)
+w2 = skia.Font(serif_i, 34).measureText(" e")
+c.drawString("ikt", 64 + w + 12 + w2, 514, skia.Font(serif_i, 22), ink)
+surf.makeImageSnapshot().save("web/src/app/opengraph-image.png", skia.kPNG)
+surf.makeImageSnapshot().save("web/src/app/twitter-image.png", skia.kPNG)
+open("web/src/app/opengraph-image.alt.txt", "w").write("A portrait drawn as one continuous line beside the words: Your PFP, as one equation.")
+open("web/src/app/twitter-image.alt.txt", "w").write("A portrait drawn as one continuous line beside the words: Your PFP, as one equation.")
+print("ok")

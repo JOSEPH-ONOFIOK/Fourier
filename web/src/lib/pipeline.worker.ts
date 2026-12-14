@@ -1,0 +1,39 @@
+// Runs the whole pipeline off the main thread so the page stays smooth.
+import { spectrumOfPath } from "./fourier";
+import { dropMasked, inkMap, maskFlatBackground, stipple, tour } from "./pipeline";
+
+export type PipelineRequest = { rgba: Uint8ClampedArray; npts: number; seed: number };
+export type PipelineMessage =
+  | { type: "progress"; stage: string; frac: number }
+  | { type: "done"; re: Float64Array; im: Float64Array; lineX: Float32Array; lineY: Float32Array; length: number; ms: number }
+  | { type: "error"; message: string };
+
+const post = (m: PipelineMessage, transfer: Transferable[] = []) =>
+  (self as unknown as Worker).postMessage(m, transfer);
+
+self.onmessage = (e: MessageEvent<PipelineRequest>) => {
+  const t0 = performance.now();
+  try {
+    const { rgba, npts, seed } = e.data;
+    const progress = (stage: string, frac: number) => post({ type: "progress", stage, frac });
+    progress("Reading the image", 0);
+    const dens = inkMap(rgba);
+    const masked = maskFlatBackground(rgba, dens);
+    const st = stipple(dens, npts, 20, seed, progress);
+    const { xs, ys } = masked ? dropMasked(st.xs, st.ys, dens) : st;
+    const order = tour(xs, ys, progress);
+    progress("Writing the equation", 1);
+    const lx = new Float32Array(order.length), ly = new Float32Array(order.length);
+    let length = 0;
+    order.forEach((p, i) => { lx[i] = xs[p]; ly[i] = ys[p]; });
+    for (let i = 0; i < lx.length; i++) {
+      const j = (i + 1) % lx.length;
+      length += Math.hypot(lx[j] - lx[i], ly[j] - ly[i]);
+    }
+    const spec = spectrumOfPath(lx, ly);
+    post({ type: "done", re: spec.re, im: spec.im, lineX: lx, lineY: ly, length, ms: performance.now() - t0 },
+      [spec.re.buffer, spec.im.buffer, lx.buffer, ly.buffer]);
+  } catch (err) {
+    post({ type: "error", message: err instanceof Error ? err.message : String(err) });
+  }
+};

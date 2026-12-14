@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Dark ground. "paper" is the page (night), "ink" is the line and text (cream).
+   Accents come from the artwork: the orange of the circles and the gradient line. */
+@theme {
+  --color-paper: #0e0d12;
+  --color-paper-deep: #15131b;
+  --color-ink: #ede6d8;
+  --color-ring: #e8692e;
+  --color-navy: #5a50d6;
+  --color-plum: #8c2185;
+  --color-coral: #ed5445;
+  --color-gold: #fab840;
+  --font-display: var(--font-instrument), Georgia, serif;
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+html { background: var(--color-paper); color: var(--color-ink); color-scheme: dark; }
+body {
+  font-family: var(--font-sans);
+  /* a soft glow of the gradient's colours at the top, no grid */
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(140 33 133 / 0.16), transparent 70%),
+    radial-gradient(50rem 36rem at 5% 20%, rgb(90 80 214 / 0.10), transparent 70%);
+  background-repeat: no-repeat;
+}
+::selection { background: var(--color-gold); color: var(--color-paper); }
+
+@layer components {
+  .sheet { background: color-mix(in srgb, var(--color-paper) 96%, white); border: 1px solid rgb(237 230 216 / 0.14); }
+  .label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(237 230 216 / 0.6); }
+  .btn-ink, .btn-line {
+    display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.95rem;
+    font-size: 14px; border: 1px solid var(--color-ink); transition: background-color 150ms, color 150ms, transform 120ms;
+  }
+  .btn-ink { background: var(--color-ink); color: var(--color-paper); }
+  .btn-ink:hover { background: #fff8ea; }
+  .btn-line { background-color: transparent; color: var(--color-ink); }
+  .btn-line:hover { background-color: rgb(237 230 216 / 0.06); }
+  .btn-ink:active, .btn-line:active { transform: translateY(1px); }
+  .btn-ink:disabled, .btn-line:disabled { opacity: 0.45; pointer-events: none; }
+  .btn-ink:focus-visible, .btn-line:focus-visible, .segmented button:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+
+  .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid rgb(237 230 216 / 0.2); }
+  .segmented button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0.55rem 0.8rem; font-size: 14px; text-align: left; }
+  .segmented button + button { border-left: 1px solid rgb(237 230 216 / 0.2); }
+  .segmented button span { font-family: var(--font-mono); font-size: 10.5px; color: rgb(237 230 216 / 0.5); }
+  .segmented button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+  .segmented button[aria-pressed="true"] span { color: rgb(14 13 18 / 0.65); }
+  .segmented button:disabled { opacity: 0.5; }
+
+  /* links and outline buttons draw their underline as one line */
+  .link-draw, .btn-line { background-image: linear-gradient(var(--color-ring), var(--color-ring)); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 1.5px; transition: background-size 380ms cubic-bezier(.2,.7,.2,1), background-color 150ms, color 150ms, transform 120ms; }
+  .link-draw:hover, .btn-line:hover { background-size: 100% 1.5px; }
+
+  /* over the art the cursor becomes a small circle with a pen point */
+  canvas[role="img"] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='9' fill='none' stroke='%23e8692e' stroke-width='1.4'/%3E%3Ccircle cx='14' cy='14' r='2' fill='%23ede6d8'/%3E%3C/svg%3E") 14 14, crosshair; }
+
+  .gradient-rule { height: 3px; background: linear-gradient(90deg, var(--color-navy), var(--color-plum), var(--color-coral), var(--color-gold)); }
+}

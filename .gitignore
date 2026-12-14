@@ -1,0 +1,7 @@
+out/
+.venv/
+tsp
+tsp.exe
+__pycache__/
+.DS_Store
+*.rgba
