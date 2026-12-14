@@ -49,7 +49,7 @@ export default function RevealMeter() {
           aria-label="Preview mint progress" className="mt-2 w-full cursor-pointer accent-[#fab840]"
         />
         <div className="mt-1 flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-ink/60">
-          <span>{pct}% minted</span>
+          <span>{Math.round((pct / 100) * site.supply).toLocaleString("en-US")} / {site.supply.toLocaleString("en-US")} minted</span>
           <span className="text-gold">{N.toLocaleString()} terms · {site.reveal.find((r) => r.terms === N)?.at}</span>
         </div>
         <p className="mt-2 text-[11px] text-ink/40">Preview. Once mint opens this follows the real count.</p>

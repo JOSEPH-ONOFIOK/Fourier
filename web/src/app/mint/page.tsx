@@ -20,7 +20,7 @@ export default function MintPage() {
                 ["Price", `$${site.priceUsd.toFixed(2)} + gas`],
                 ["Per wallet", site.perWallet],
                 ["Chain", site.chain],
-                ["Opens", "Soon"],
+                ["Supply", site.supply.toLocaleString("en-US")],
               ].map(([k, v]) => (
                 <div key={k} className="bg-paper-deep p-5">
                   <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink/50">{k}</dt>
