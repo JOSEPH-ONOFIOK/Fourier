@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import NextPage from "@/components/NextPage";
 import RevealMeter from "@/components/RevealMeter";
 import { site } from "@/lib/site";
 
@@ -41,6 +42,7 @@ export default function MintPage() {
           </div>
         </div>
       </section>
+      <NextPage href="/docs" kicker="Next · 4 · Docs" title="The short version" />
     </main>
   );
 }

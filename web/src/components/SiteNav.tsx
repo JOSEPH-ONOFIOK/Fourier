@@ -17,6 +17,7 @@ const PAGES = [
   { href: "/studio", label: "Studio" },
   { href: "/styles", label: "Styles" },
   { href: "/mint", label: "Mint" },
+  { href: "/docs", label: "Docs" },
 ] as const;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -136,7 +137,7 @@ export default function SiteNav() {
               href={p.href}
               ref={(el) => { links.current[i] = el; }}
               aria-current={i === active ? "page" : undefined}
-              className={`relative px-3 pb-3 pt-1.5 text-[13.5px] transition-colors duration-200 sm:px-4 ${i === active ? "text-ink" : "text-ink/55 hover:text-ink"}`}
+              className={`relative px-2 pb-3 pt-1.5 text-[13px] transition-colors duration-200 sm:px-4 sm:text-[13.5px] ${i === active ? "text-ink" : "text-ink/55 hover:text-ink"}`}
             >
               <span className="mr-1 align-super font-mono text-[9px] text-ring/80">{i}</span>
               {p.label}

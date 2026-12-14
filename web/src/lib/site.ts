@@ -7,10 +7,10 @@ export const site = {
   priceUsd: 0.5,
   perWallet: "1–3", // exact cap not decided
   reveal: [
-    { at: "Mint", terms: 8 },
-    { at: "25% sold", terms: 60 },
-    { at: "50% sold", terms: 400 },
-    { at: "Sell-out", terms: 3000 },
+    { at: "Mint", pct: 0, terms: 8 },
+    { at: "25% sold", pct: 25, terms: 60 },
+    { at: "50% sold", pct: 50, terms: 400 },
+    { at: "Sell-out", pct: 100, terms: 3000 },
   ],
   revealFallbackHours: 72,
 };
