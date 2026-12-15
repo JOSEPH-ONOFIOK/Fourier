@@ -1,10 +1,11 @@
-// The recipe for a minted piece (decided 2026-12-15). The Studio preview, the site's example art and the
+// The recipe for a minted piece (decided 2026-12-15: 3,000 dots, the user wanted more of the art's detail). The Studio preview, the site's example art and the
 // mint server all use these numbers, so a preview is the same size as what gets minted.
-// 2,000 dots is where a face still reads (eyes, mouth); 800 terms redraw that line within ~8% of the
-// gap between dots; stored as int16 pairs that is 6.4 KB a piece. See scripts/build_nft_assets.ts.
+// Tests: below 2,000 dots a face stops reading; 3,000 keeps more of the art. 1,000 terms redraw a 3,000-dot
+// line within ~11% of the gap between dots; stored as int16 pairs that is 8 KB a piece (~1.8M gas).
+// One size on every device: the equation is what is minted, so it can't depend on the screen.
 export const PIECE = {
-  dots: 2000, // stipple points, so one line through 2,000 dots
-  terms: 800, // |k| <= 800, so 1,601 circles
+  dots: 3000, // stipple points, so one line through 3,000 dots
+  terms: 1000, // |k| <= 1,000, so 2,001 circles
   lloyd: 25, // Lloyd relaxation passes in the stipple
   seed: 7, // stipple random seed
 } as const;

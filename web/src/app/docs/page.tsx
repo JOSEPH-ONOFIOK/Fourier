@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/lib/site";
+import { PIECE } from "@/lib/piece";
 
 export const metadata: Metadata = { title: "Docs" };
 
@@ -14,7 +15,7 @@ const SECTIONS: Section[] = [
     title: "How it works",
     lead: "Your NFT becomes one continuous line, and that line becomes one equation.",
     points: [
-      "2,000 dots settle on your character, packed tightest along its outlines, eyes and mouth.",
+      `${PIECE.dots.toLocaleString("en-US")} dots settle on your character, packed tightest along its outlines, eyes and mouth.`,
       "One route joins every dot without lifting the pen.",
       "That route is written as a Fourier series: z(t) = Σ cₖ e^(ikt).",
       "The equation is stored on chain. The contract draws the art from it, every time.",

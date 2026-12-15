@@ -1,7 +1,7 @@
 // Equation links: the whole piece (|k| <= PIECE.terms) packed as fixed-point 16-bit numbers, the same
 // format the contract stores. Fixed point (value x scale), not whole pixels, so small circles keep detail.
 // Layout: version + base64url( float32 scale, then int16 re/im pairs for k = -N..N ).
-//   f2: N = 800 (the mint size)     f1: N = 200 (older links, still opened)
+//   f2: N = PIECE.terms (the mint size)     f1: N = 200 (older links, still opened)
 
 import { kToBin, M, type Spectrum } from "./fourier";
 import { PIECE } from "./piece";

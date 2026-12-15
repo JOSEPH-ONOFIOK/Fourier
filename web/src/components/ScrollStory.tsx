@@ -14,7 +14,7 @@ import { site } from "@/lib/site";
  Apple-style pinned scroll story. The canvas stays put while the page scrolls; scroll position
  drives one timeline, p from 0 to 1:
    A  0.00-0.14  the NFT floats in 3D
-   B  0.14-0.34  its pixels become 2,000 dots (PIECE.dots) that fly to their places and turn to ink
+   B  0.14-0.34  its pixels become PIECE.dots dots that fly to their places and turn to ink
    C  0.34-0.50  one line draws through every dot
    D  0.50-0.76  the camera swings round: the line is a stack of spinning circles
    E  0.76-0.86  back to the front, the stack flattens into the drawing: the equation
@@ -32,8 +32,8 @@ const win = (p: number, a: number, b: number, f = 0.02) => Math.min(seg(p, a - f
 
 const CHAPTERS = [
   { a: -0.1, b: 0.115, kicker: "One line · one equation · every piece", title: "Your PFP,\nas one equation.", body: "Scroll, and watch an NFT turn into maths." },
-  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: "2,000 dots settle on the character, the same number in every minted piece. Outlines, eyes and mouth get the most; the flat background gets none." },
-  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 12,000 px of unbroken line." },
+  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: `${PIECE.dots.toLocaleString("en-US")} dots settle on the character, the same number in every minted piece. Outlines, eyes and mouth get the most; the flat background gets none.` },
+  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 14,000 px of unbroken line." },
   { a: 0.535, b: 0.725, kicker: "03 · Circles", title: "The line is a stack\nof spinning circles.", body: "Each circle spins at its own speed, riding on the tip of the one before. The last tip traces the face." },
   { a: 0.77, b: 0.84, kicker: "04 · The equation", title: "That stack\nis the equation.", body: "Stored on chain as numbers. The contract draws the picture from them, every time." },
   { a: 0.885, b: 1.02, kicker: "05 · The reveal", title: "Every piece sharpens\nas the mint fills.", body: "Everyone mints a scribble. As the collection sells, the contract draws more terms of every equation." },

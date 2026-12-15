@@ -197,15 +197,26 @@ class Grid {
       }
     }
   }
+  /** Nearest point to (x, y). Same visiting order as ring(), written out without callbacks: this is the
+   *  stipple's inner loop (pixels x passes), so it decides how fast the Studio is on a phone. */
   nearest(x: number, y: number) {
     const cx = Math.floor(x / this.cell), cy = Math.floor(y / this.cell);
+    const { xs, ys, start, items, gw } = this;
     let best = -1, bd = Infinity;
-    for (let r = 0; r < this.gw; r++) {
-      this.ring(cx, cy, r, (i) => {
-        const d = (this.xs[i] - x) ** 2 + (this.ys[i] - y) ** 2;
-        if (d < bd) { bd = d; best = i; }
-      });
-      if (best >= 0 && Math.sqrt(bd) <= r * this.cell) break;
+    for (let r = 0; r < gw; r++) {
+      for (let gy = cy - r; gy <= cy + r; gy++) {
+        if (gy < 0 || gy >= gw) continue;
+        const step = gy === cy - r || gy === cy + r ? 1 : 2 * r || 1;
+        for (let gx = cx - r; gx <= cx + r; gx += step) {
+          if (gx < 0 || gx >= gw) continue;
+          const c = gy * gw + gx;
+          for (let p = start[c], e = start[c + 1]; p < e; p++) {
+            const i = items[p], dx = xs[i] - x, dy = ys[i] - y, d = dx * dx + dy * dy;
+            if (d < bd) { bd = d; best = i; }
+          }
+        }
+      }
+      if (best >= 0 && bd <= r * this.cell * r * this.cell) break;
     }
     return best;
   }
@@ -251,7 +262,9 @@ export function stipple(dens: Float32Array, npts: number, iters: number, seed: n
     W.fill(0); WX.fill(0); WY.fill(0);
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++) {
-        const w = dens[y * SIZE + x], j = grid.nearest(x + 0.5, y + 0.5);
+        const w = dens[y * SIZE + x];
+        if (w <= 1e-6) continue; // masked background (1e-7) carries no ink: skip it, it is the slowest to search
+        const j = grid.nearest(x + 0.5, y + 0.5);
         W[j] += w; WX[j] += w * (x + 0.5); WY[j] += w * (y + 0.5);
       }
     for (let p = 0; p < npts; p++) if (W[p] > 1e-12) { xs[p] = WX[p] / W[p]; ys[p] = WY[p] / W[p]; }

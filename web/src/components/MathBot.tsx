@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { kToBin, type Spectrum } from "@/lib/fourier";
 import { loadHero } from "@/lib/assets";
+import { circles, PIECE } from "@/lib/piece";
 
 /*
  Background: a small line-art robot drifts across the top of the screen, working out the
@@ -17,7 +18,7 @@ const IDENTITIES = [
   "z(t) = Σ cₖ e^(ikt)",
   "ω = e^(−2πi / 16384)",
   "cₖ = (1/M) Σ zₙ e^(−2πikn/M)",
-  "|k| ≤ 800 → 1,601 terms",
+  `|k| ≤ ${PIECE.terms.toLocaleString("en-US")} → ${circles(PIECE.terms).toLocaleString("en-US")} terms`,
   "z = x + iy",
   "t ∈ [0, 2π)",
   "Xₖ = Eₖ + ωᵏ·Oₖ",

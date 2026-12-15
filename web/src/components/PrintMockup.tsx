@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { M, reconstruct } from "@/lib/fourier";
 import { fitCanvas, strokeRange } from "@/lib/draw";
 import { loadHero } from "@/lib/assets";
-import { PIECE } from "@/lib/piece";
+import { circles, PIECE } from "@/lib/piece";
 
 /** A framed pen-plotter print on a wall: one unbroken ink line, the way a plotter draws it. */
 export default function PrintMockup() {
@@ -33,7 +33,7 @@ export default function PrintMockup() {
             <div className="bg-[#0b0a0e] p-[11%] shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)]">
               <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label="Framed pen-plotter print of a one-line portrait" />
               <p className="mt-3 flex justify-between font-mono text-[8px] uppercase tracking-[0.14em] text-ink/40">
-                <span>z(t) · 1,601 terms</span><span>1 / 1</span>
+                <span>z(t) · {circles(PIECE.terms).toLocaleString("en-US")} terms</span><span>1 / 1</span>
               </p>
             </div>
           </div>
