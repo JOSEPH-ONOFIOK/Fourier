@@ -6,12 +6,10 @@ import { fitCanvas, strokeRange } from "@/lib/draw";
 import { loadMorph } from "@/lib/assets";
 
 /**
- * Blending two equations. Averaging two full drawings term by term gives noise in the middle (two
- * unrelated mazes), so the blend goes through the simple shape both share: piece A loosens to a few
- * terms, the loose loops morph, and the result sharpens into piece B.
+ * Blending two equations: mix = (1 - w)·A + w·B, term by term, every term kept. This works because both
+ * pieces were drawn along one shared route (scripts/build_nft_assets.ts pairs each dot of A with a dot of
+ * B), so sample m of A and sample m of B belong together and the blend slides every dot across.
  */
-const FEW = 6; // terms at the midpoint
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export default function MorphDemo() {
   const ref = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -33,10 +31,7 @@ export default function MorphDemo() {
       const cyc = (now / 1000) % 9;
       const auto = cyc < 2 ? 0 : cyc < 4.5 ? (1 - Math.cos(((cyc - 2) / 2.5) * Math.PI)) / 2 : cyc < 6.5 ? 1 : (1 + Math.cos(((cyc - 6.5) / 2.5) * Math.PI)) / 2;
       const al = manualRef.current ?? auto;
-      // detail falls to FEW terms at the midpoint and climbs back; the shapes swap while it is low
-      const away = 1 - Math.abs(2 * al - 1);
-      const N = Math.max(FEW, Math.round(Math.exp(Math.log(data.N) + (Math.log(FEW) - Math.log(data.N)) * Math.pow(away, 0.7))));
-      const wB = smooth(0.3, 0.7, al);
+      const N = data.N, wB = al;
       for (let i = 0; i < M; i++) {
         mix.re[i] = data.a.re[i] * (1 - wB) + data.b.re[i] * wB;
         mix.im[i] = data.a.im[i] * (1 - wB) + data.b.im[i] * wB;
@@ -58,11 +53,11 @@ export default function MorphDemo() {
           <p className="label">Blending · after mint</p>
           <h2 className="mt-4 font-display text-[clamp(2.6rem,6vw,4.6rem)] leading-[0.92]">Two equations,<br />one morph.</h2>
           <p className="mt-5 max-w-md text-[16px] leading-relaxed text-ink/70">
-            Every piece is a list of numbers, so two pieces can be blended. One loosens into a few spinning loops, the loops reshape, and they sharpen into the other. Fusion mints and holder-to-holder morph videos come from this.
+            Every piece is a list of numbers, so two pieces can be blended: take some of one equation and the rest of the other. Each dot of A is paired with a dot of B, so every step in between is still a drawing. Fusion mints and holder-to-holder morph videos come from this.
           </p>
           <div className="mt-8 flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/hero.png" alt="Piece A, a Mochi" className="h-14 w-14" />
+            <img src="/hero.png" alt="Piece A, a crowned example character" className="h-14 w-14" />
             <input
               type="range" min={0} max={1000} value={manual === null ? 0 : Math.round(manual * 1000)}
               onChange={(e) => setManual(Number(e.target.value) / 1000)}
@@ -70,16 +65,16 @@ export default function MorphDemo() {
               className="h-1 flex-1 cursor-pointer accent-[#ed5445]"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/partner.png" alt="Piece B, another Mochi" className="h-14 w-14" />
+            <img src="/partner.png" alt="Piece B, a sprouting example character" className="h-14 w-14" />
           </div>
           <p className="mt-3 flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-ink/55">
             <span ref={label}>100% A · 0% B</span>
             {manual !== null && <button type="button" onClick={() => setManual(null)} className="underline underline-offset-2 hover:text-ink">play again</button>}
           </p>
-          <p className="mt-4 text-[12px] text-ink/45">Example art: two Mochi from our own collection.</p>
+          <p className="mt-4 text-[12px] text-ink/45">Example art: made-up characters drawn for this site.</p>
         </div>
         <div className="sheet p-3">
-          <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label="One NFT drawn as a single line, loosening into loops and sharpening into another NFT" />
+          <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label="One NFT drawn as a single line, sliding dot by dot into another NFT" />
         </div>
       </div>
     </section>

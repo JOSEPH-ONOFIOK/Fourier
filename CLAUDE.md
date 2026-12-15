@@ -75,17 +75,19 @@ in 3D; no symmetrical shapes. Every palette sits on a dark ground ("Ink" is now 
 screen blending; the print mockup is white pen on black paper. MathBot drops real coefficient lines down the page.
 
 ### NFT art + pages (2026-12-14)
-- All site art comes from NFT images, not photos. Example art: the user's own Mochi (Bibbles) and Nōmi PFPs in
-  art/examples/ (credits there; Plumps in ~/Downloads are not theirs, never publish). Rebuild:
-  `.venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png` then
-  `cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba`
+- All site art comes from NFT images, not photos. Example art = made-up characters drawn by
+  scripts/make_example_nfts.py (seeded traits, flat backgrounds) into art/examples/. Never use a real collection's
+  art as example art, not even the user's own (they were samples only); Plumps in ~/Downloads are not theirs. Rebuild:
+  `.venv/bin/python -I scripts/make_example_nfts.py && .venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png`
+  then `cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba`
 - Drawn NFT art on a flat background uses lib/pipeline.ts artMap (outlines/eyes densest, fills sparse);
   photos and busy backgrounds keep inkMap. densityFor() picks. 'Original' palette = line in the NFT's own colours.
   → public/hero.json, hero-line.bin, riso-c/m/y.bin, morph.json. Swap in the collection's own art the same way.
   (scripts/export_web_assets.py is the old photo route and is no longer used.)
 - Flat NFT backgrounds are masked (lib/pipeline.ts maskFlatBackground + dropMasked), in the studio too,
   so the whole line goes to the character.
-- Morph: blending two full mazes gives noise, so A loosens to ~6 terms, the loops morph, then sharpen into B.
+- Morph: 3,000 dots of A are paired with dots of B (scripts/match_dots.py, scipy assignment), one tour runs through the
+  pairs' midpoints and both lines share one clock, so a plain term-by-term blend at |k| <= 1500 slides each dot across.
 - Pages: / (story + draw toy), /studio, /styles (riso, palettes, morph, print), /mint. Layout holds the
   background, MathBot, footer and SiteNav: the links sit on one pen line and an epicycle rides it to the active page.
 

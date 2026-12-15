@@ -7,7 +7,7 @@ contract draws the art from them; spinning circles (epicycles) redraw it for the
 - `web/`: the website (Next.js + three.js). Story, studio (NFT → line → equation, fully in the browser),
   styles (risograph, palettes, morph, print) and mint. `cd web && npm install && npm run dev`.
 - Python prototype (below): the original pipeline, epicycle video and colour styles.
-- Example art: Mochi and Nōmi from our own collections, in `art/examples/`, until this collection's art is ready.
+- Example art: made-up characters from `scripts/make_example_nfts.py`, in `art/examples/`, until this collection's art is ready.
 
 ## Setup
 ```

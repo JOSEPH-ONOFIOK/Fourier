@@ -7,11 +7,12 @@
 //   hero.json        the hero piece's equation, |k| <= 3000   {M, size, terms: [[k, re, im], ...]}
 //   hero-line.bin    float32 x,y of its one line in route order (story + background strands)
 //   riso-c/m/y.bin   three one-line tours, one per ink (cyan, magenta, yellow), 9,000 dots each
-//   morph.json       hero + partner equations, |k| <= 800, partner aligned to start where the hero does
+//   morph.json       hero + partner redrawn along one shared route (3,000 paired dots), |k| <= 1500
+import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import { densityFor, dropMasked, maskFlatBackground, stipple, tour } from "../web/src/lib/pipeline";
-import { kToBin, M, SIZE, spectrumOfPath, type Spectrum } from "../web/src/lib/fourier";
+import { fft, kToBin, M, SIZE, spectrumOfPath, type Spectrum } from "../web/src/lib/fourier";
 
 const [heroFile, partnerFile] = process.argv.slice(2);
 if (!heroFile || !partnerFile) throw new Error("usage: build_nft_assets.ts hero.rgba partner.rgba");
@@ -54,26 +55,45 @@ for (const [tag, ch] of [["c", 0], ["m", 1], ["y", 2]] as const) {
   console.log("riso", tag);
 }
 
-// ---- morph partner, aligned so both lines start at the most similar point and run the same way
-const N = 800;
-const partnerPx = new Uint8ClampedArray(readFileSync(partnerFile));
-const partnerLine = oneLine(densityFor(partnerPx).dens, 16000);
-const partner = spectrumOfPath(partnerLine.xs, partnerLine.ys);
-let best = { cost: Infinity, shift: 0, rev: false };
-const turned = (k: number, shift: number, rev: boolean): [number, number] => {
-  const [r0, i0] = get(partner, rev ? -k : k);
-  const a = (2 * Math.PI * k * shift) / M, c = Math.cos(a), s = Math.sin(a);
-  return [r0 * c - i0 * s, r0 * s + i0 * c];
+// ---- morph: one shared route through both pieces.
+// Each of A's 3,000 dots is paired with the nearest free dot of B (scripts/match_dots.py), one tour runs
+// through the pairs' midpoints, and both lines follow that tour on one shared clock. Sample m of A and
+// sample m of B are then the same pair, so blending the two equations slides every dot from A to B and
+// every in-between frame is a drawing too. 3,000 dots fit in |k| <= 1500, so both ends stay sharp.
+const N = 1500, MD = 3000;
+const dotsOf = (px: Uint8ClampedArray) => {
+  const d = densityFor(px).dens, st = stipple(d, MD, 25, 7, quiet);
+  const { xs, ys } = dropMasked(st.xs, st.ys, d);
+  return Array.from(xs, (x, i) => [x, ys[i]]);
 };
-for (const rev of [false, true])
-  for (let sh = 0; sh < M; sh += 8) {
-    let cost = 0;
-    for (let k = -N; k <= N; k++) {
-      if (k === 0) continue;
-      const [ar, ai] = get(heroSpec, k), [br, bi] = turned(k, sh, rev);
-      cost += (ar - br) ** 2 + (ai - bi) ** 2;
-    }
-    if (cost < best.cost) best = { cost, shift: sh, rev };
+const partnerPx = new Uint8ClampedArray(readFileSync(partnerFile));
+const pairs: { a: number[][]; b: number[][] } = JSON.parse(execFileSync(
+  resolve(__dirname, "../.venv/bin/python"), ["-I", resolve(__dirname, "match_dots.py")],
+  { input: JSON.stringify({ a: dotsOf(hero), b: dotsOf(partnerPx) }), maxBuffer: 1 << 26 }).toString());
+const n = pairs.a.length;
+const order = tour(Float64Array.from(pairs.a, (p, i) => (p[0] + pairs.b[i][0]) / 2),
+  Float64Array.from(pairs.a, (p, i) => (p[1] + pairs.b[i][1]) / 2), quiet);
+const A = Array.from(order, (i) => pairs.a[i]), B = Array.from(order, (i) => pairs.b[i]);
+// shared clock: each step lasts the average of its length in A and in B
+const s = new Float64Array(n + 1);
+for (let i = 0; i < n; i++) {
+  const j = (i + 1) % n;
+  s[i + 1] = s[i] + (Math.hypot(A[j][0] - A[i][0], A[j][1] - A[i][1]) + Math.hypot(B[j][0] - B[i][0], B[j][1] - B[i][1])) / 2;
+}
+const onClock = (P: number[][]): Spectrum => {
+  const re = new Float64Array(M), im = new Float64Array(M);
+  let g = 0;
+  for (let m = 0; m < M; m++) {
+    const t = (m / M) * s[n];
+    while (g < n - 1 && s[g + 1] < t) g++;
+    const j = (g + 1) % n, f = s[g + 1] > s[g] ? (t - s[g]) / (s[g + 1] - s[g]) : 0;
+    re[m] = P[g][0] + (P[j][0] - P[g][0]) * f;
+    im[m] = P[g][1] + (P[j][1] - P[g][1]) * f;
   }
-writeFileSync(`${OUT}/morph.json`, JSON.stringify({ N, a: terms(N, (k) => get(heroSpec, k)), b: terms(N, (k) => turned(k, best.shift, best.rev)) }));
-console.log("morph aligned:", best.shift, best.rev ? "reversed" : "same way");
+  fft(re, im);
+  for (let m = 0; m < M; m++) { re[m] /= M; im[m] /= M; }
+  return { re, im };
+};
+const sa = onClock(A), sb = onClock(B);
+writeFileSync(`${OUT}/morph.json`, JSON.stringify({ N, a: terms(N, (k) => get(sa, k)), b: terms(N, (k) => get(sb, k)) }));
+console.log(`morph: ${n} paired dots`);

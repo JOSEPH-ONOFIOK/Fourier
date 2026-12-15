@@ -14,9 +14,12 @@ p = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=1.25,
 import cv2
 px = cv2.cvtColor(cv2.imread("web/public/hero.png"), cv2.COLOR_BGR2RGB).astype(float)
 CH = 6
+def lift(r, g, b):  # same as liftForDark in web/src/lib/draw.ts
+    L = 0.299 * r + 0.587 * g + 0.114 * b; t = (140 - L) / 140 * 0.7 if L < 140 else 0
+    return [min(255, round((v * 1.1 + 14) * (1 - t) + c * t)) for v, c in ((r, 237), (g, 230), (b, 216))]
 for a in range(0, M, CH):
     q = z[(a + CH // 2) % M]
-    col = np.clip(px[min(511, max(0, int(q.imag))), min(511, max(0, int(q.real)))] * 1.15 + 18, 0, 255)
+    col = lift(*px[min(511, max(0, int(q.imag))), min(511, max(0, int(q.real)))])
     p.setColor(skia.Color(*[int(v) for v in col]))
     path = skia.Path(); seg = z[a:a + CH + 1] if a + CH < M else np.r_[z[a:], z[:1]]
     path.moveTo(ox + seg[0].real * S, oy + seg[0].imag * S)

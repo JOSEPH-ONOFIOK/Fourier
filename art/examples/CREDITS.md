@@ -1,13 +1,15 @@
 # Example art
 
-Our own collections, used as example NFTs on the site until this collection's art is ready.
+Made-up characters drawn for this site by `scripts/make_example_nfts.py` (seeded traits: eyes, mouth,
+headwear, ears, colours). They are not from any real collection. Swap in the collection's own art when it exists.
 
-- hero.png    — Mochi (Bibbles), mochi-2: halo, swirl eyes
-- partner.png — Mochi (Bibbles), mochi-4: brown cap, big eyes (morph partner)
-- test-a.png  — Nōmi "Shift" (studio test NFT, resized to 1024)
-- test-b.png  — Nōmi "Tired"
-- test-c.png  — Nōmi "Shades"
+- hero.png    — seed 14: crown, star eyes, red hoodie
+- partner.png — seed 15: sprout, round eyes (morph partner)
+- test-a.png  — seed 6: beanie, spiral eyes (studio test NFT)
+- test-b.png  — seed 7: headphones
+- test-c.png  — seed 4: sprout, wink
 
-Rebuild the site assets after changing these:
+Rebuild:
+    .venv/bin/python -I scripts/make_example_nfts.py
     .venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png
     cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba

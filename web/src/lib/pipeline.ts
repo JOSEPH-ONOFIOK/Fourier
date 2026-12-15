@@ -117,7 +117,7 @@ function squareFilter(src: Float32Array, r: number, max: boolean) {
  * Ink density for drawn NFT art (cartoon PFPs with dark outlines). The line is drawn light on a dark
  * ground, so: thin dark strokes (outlines, eyes, mouths: a black-hat filter finds dark details narrower
  * than ~13 px) get the most dots and come out as bright line work; fills get a few dots by brightness;
- * big dark areas stay sparse. Tuned on the Mochi and Nōmi PFPs.
+ * big dark areas stay sparse. Tuned on flat-background cartoon PFPs.
  */
 export function artMap(rgba: Uint8ClampedArray) {
   const n = SIZE * SIZE, g = new Float32Array(n);

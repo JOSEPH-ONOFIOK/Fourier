@@ -6,7 +6,7 @@ import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { centre, M, reconstruct, SIZE, spectrumFromTerms, topTerms } from "@/lib/fourier";
-import { colourAt } from "@/lib/draw";
+import { colourAt, liftForDark } from "@/lib/draw";
 
 /*
  Apple-style pinned scroll story. The canvas stays put while the page scrolls; scroll position
@@ -148,10 +148,10 @@ export default function ScrollStory() {
       const inkGeo = new LineGeometry();
       inkGeo.setPositions(linePos);
       const inkCols: number[] = [];
-      const lift = (v: number) => Math.min(1, (v * 1.15 + 18) / 255);
       for (let i = 0; i <= n; i++) {
         const x = Math.min(SIZE - 1, tourPts[2 * (i % n)] | 0), y = Math.min(SIZE - 1, tourPts[2 * (i % n) + 1] | 0), q = (y * SIZE + x) * 4;
-        tmpInk.setRGB(lift(pix[q]), lift(pix[q + 1]), lift(pix[q + 2]), THREE.SRGBColorSpace);
+        const [r, g, b] = liftForDark(pix[q], pix[q + 1], pix[q + 2]);
+        tmpInk.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
         inkCols.push(tmpInk.r, tmpInk.g, tmpInk.b);
       }
       inkGeo.setColors(inkCols);

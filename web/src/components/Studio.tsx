@@ -24,7 +24,7 @@ const DETAIL = [
   { id: "sharp", label: "Sharp", npts: 16000 },
 ] as const;
 
-const SAMPLES = ["/test-a.png", "/test-b.png", "/test-c.png", "/hero.png"]; // Nōmi, then the Mochi hero
+const SAMPLES = ["/test-a.png", "/test-b.png", "/test-c.png", "/hero.png"]; // made-up example characters, then the hero
 
 /** Centre-crop to a square and read 512 x 512 pixels. */
 async function pixelsOf(blob: Blob) {

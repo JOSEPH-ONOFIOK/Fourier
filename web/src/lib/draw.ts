@@ -26,7 +26,19 @@ export function colourAt(t: number, palette: Palette) {
 /** Colour of the NFT under a point (drawing coordinates, 0..SIZE), for the Original palette. */
 export type Sampler = (x: number, y: number) => string;
 
-/** Reads an image into a Sampler. Colours are lifted a little so dark parts still show on the dark ground. */
+/**
+ * Makes an NFT colour readable on the dark ground: everything is lifted a little, and dark colours
+ * (outlines, black hoodies) are mixed toward cream the darker they are, so they keep their hue but
+ * never vanish. Shared by the Original palette, the story and scripts/make_share_card.py.
+ */
+export function liftForDark(r: number, g: number, b: number): [number, number, number] {
+  const L = 0.299 * r + 0.587 * g + 0.114 * b;
+  const t = L < 140 ? ((140 - L) / 140) * 0.7 : 0;
+  const f = (v: number, c: number) => Math.min(255, Math.round((v * 1.1 + 14) * (1 - t) + c * t));
+  return [f(r, 237), f(g, 230), f(b, 216)];
+}
+
+/** Reads an image into a Sampler (colours passed through liftForDark). */
 export async function loadSampler(url: string): Promise<Sampler> {
   const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
   const c = document.createElement("canvas");
@@ -35,10 +47,10 @@ export async function loadSampler(url: string): Promise<Sampler> {
   const m = Math.min(img.width, img.height);
   ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, SIZE, SIZE);
   const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
-  const lift = (v: number) => Math.min(255, Math.round(v * 1.15 + 18));
   return (x, y) => {
     const i = (Math.min(SIZE - 1, Math.max(0, y | 0)) * SIZE + Math.min(SIZE - 1, Math.max(0, x | 0))) * 4;
-    return `rgb(${lift(px[i])},${lift(px[i + 1])},${lift(px[i + 2])})`;
+    const [r, g, b] = liftForDark(px[i], px[i + 1], px[i + 2]);
+    return `rgb(${r},${g},${b})`;
   };
 }
 
