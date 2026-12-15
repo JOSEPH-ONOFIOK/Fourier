@@ -4,15 +4,16 @@
 //   cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba
 //
 // Writes:
-//   hero.json        the hero piece's equation, |k| <= 3000   {M, size, terms: [[k, re, im], ...]}
+//   hero.json        the hero piece's equation at the mint size (lib/piece.ts)   {M, size, terms: [[k, re, im], ...]}
 //   hero-line.bin    float32 x,y of its one line in route order (story + background strands)
 //   riso-c/m/y.bin   three one-line tours, one per ink (cyan, magenta, yellow), 9,000 dots each
-//   morph.json       hero + partner redrawn along one shared route (3,000 paired dots), |k| <= 1500
+//   morph.json       hero + partner redrawn along one shared route at the mint size
 import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
-import { densityFor, dropMasked, maskFlatBackground, stipple, tour } from "../web/src/lib/pipeline";
+import { bestTour, densityFor, dropMasked, maskFlatBackground, stipple } from "../web/src/lib/pipeline";
 import { fft, kToBin, M, SIZE, spectrumOfPath, type Spectrum } from "../web/src/lib/fourier";
+import { PIECE } from "../web/src/lib/piece";
 
 const [heroFile, partnerFile] = process.argv.slice(2);
 if (!heroFile || !partnerFile) throw new Error("usage: build_nft_assets.ts hero.rgba partner.rgba");
@@ -22,9 +23,9 @@ const quiet = () => {};
 const masked = (rgba: Uint8ClampedArray, d: Float32Array) => (maskFlatBackground(rgba, d), d);
 
 function oneLine(dens: Float32Array, npts: number) {
-  const st = stipple(dens, npts, 25, 7, quiet);
+  const st = stipple(dens, npts, PIECE.lloyd, PIECE.seed, quiet);
   const { xs, ys } = dropMasked(st.xs, st.ys, dens);
-  const order = tour(xs, ys, quiet);
+  const order = bestTour(xs, ys, quiet);
   return { xs: Float64Array.from(order, (p) => xs[p]), ys: Float64Array.from(order, (p) => ys[p]) };
 }
 const lineBin = (l: { xs: Float64Array; ys: Float64Array }) => {
@@ -39,13 +40,15 @@ const terms = (N: number, f: (k: number) => [number, number]) => {
   return t;
 };
 
-// ---- hero: 16,000 dots, one line, equation
+// ---- hero: made exactly like a minted piece (lib/piece.ts)
 const hero = new Uint8ClampedArray(readFileSync(heroFile));
-const heroLine = oneLine(densityFor(hero).dens, 16000);
+const heroLine = oneLine(densityFor(hero).dens, PIECE.dots);
 const heroSpec = spectrumOfPath(heroLine.xs, heroLine.ys);
-writeFileSync(`${OUT}/hero.json`, JSON.stringify({ M, size: SIZE, terms: terms(3000, (k) => get(heroSpec, k)) }));
+writeFileSync(`${OUT}/hero.json`, JSON.stringify({ M, size: SIZE, terms: terms(PIECE.terms, (k) => get(heroSpec, k)) }));
 writeFileSync(`${OUT}/hero-line.bin`, lineBin(heroLine));
-console.log("hero: 16000 dots");
+let heroLen = 0;
+for (let i = 0; i < heroLine.xs.length; i++) { const j = (i + 1) % heroLine.xs.length; heroLen += Math.hypot(heroLine.xs[j] - heroLine.xs[i], heroLine.ys[j] - heroLine.ys[i]); }
+console.log(`hero: ${heroLine.xs.length} dots, line ${Math.round(heroLen)} px`);
 
 // ---- risograph: one tour per ink. Ink amount = how much of that ink the colour needs (CMY = 1 - RGB).
 for (const [tag, ch] of [["c", 0], ["m", 1], ["y", 2]] as const) {
@@ -56,13 +59,13 @@ for (const [tag, ch] of [["c", 0], ["m", 1], ["y", 2]] as const) {
 }
 
 // ---- morph: one shared route through both pieces.
-// Each of A's 3,000 dots is paired with the nearest free dot of B (scripts/match_dots.py), one tour runs
+// Each of A's dots is paired with the nearest free dot of B (scripts/match_dots.py), one tour runs
 // through the pairs' midpoints, and both lines follow that tour on one shared clock. Sample m of A and
 // sample m of B are then the same pair, so blending the two equations slides every dot from A to B and
-// every in-between frame is a drawing too. 3,000 dots fit in |k| <= 1500, so both ends stay sharp.
-const N = 1500, MD = 3000;
+// every in-between frame is a drawing too.
+const N = PIECE.terms, MD = PIECE.dots;
 const dotsOf = (px: Uint8ClampedArray) => {
-  const d = densityFor(px).dens, st = stipple(d, MD, 25, 7, quiet);
+  const d = densityFor(px).dens, st = stipple(d, MD, PIECE.lloyd, PIECE.seed, quiet);
   const { xs, ys } = dropMasked(st.xs, st.ys, d);
   return Array.from(xs, (x, i) => [x, ys[i]]);
 };
@@ -71,7 +74,7 @@ const pairs: { a: number[][]; b: number[][] } = JSON.parse(execFileSync(
   resolve(__dirname, "../.venv/bin/python"), ["-I", resolve(__dirname, "match_dots.py")],
   { input: JSON.stringify({ a: dotsOf(hero), b: dotsOf(partnerPx) }), maxBuffer: 1 << 26 }).toString());
 const n = pairs.a.length;
-const order = tour(Float64Array.from(pairs.a, (p, i) => (p[0] + pairs.b[i][0]) / 2),
+const order = bestTour(Float64Array.from(pairs.a, (p, i) => (p[0] + pairs.b[i][0]) / 2),
   Float64Array.from(pairs.a, (p, i) => (p[1] + pairs.b[i][1]) / 2), quiet);
 const A = Array.from(order, (i) => pairs.a[i]), B = Array.from(order, (i) => pairs.b[i]);
 // shared clock: each step lasts the average of its length in A and in B

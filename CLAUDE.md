@@ -88,6 +88,14 @@ screen blending; the print mockup is white pen on black paper. MathBot drops rea
   so the whole line goes to the character.
 - Morph: 3,000 dots of A are paired with dots of B (scripts/match_dots.py, scipy assignment), one tour runs through the
   pairs' midpoints and both lines share one clock, so a plain term-by-term blend at |k| <= 1500 slides each dot across.
+- Piece size DECIDED 2026-12-15: 2,000 dots / |k| <= 800 (1,601 terms), int16 + float32 scale = 6.4 KB a piece
+  (web/src/lib/piece.ts; Studio worker, build script, equation links "f2" and the reveal all read it).
+  Tests: <2,000 dots the face stops reading; 800 terms redraw it within ~8% of dot spacing. Reveal is now
+  8 -> 60 -> 400 -> 800. Tours use bestTour (tries K = 10/16/24/32, keeps the one with the shortest longest jump).
+- Canonical equation (2026-12-15 test): the pipeline is bit-identical in V8 (Node, Chrome) and JavaScriptCore on
+  the same pixels, but any pixel change (even 1 shade) or a different resize/decoder gives a different equation.
+  So the browser is a preview only; the mint server must fetch the token image, decode/resize it one fixed way,
+  run the pinned pipeline and sign (tokenId, owner, equation hash) for the contract.
 - Pages: / (story + draw toy), /studio, /styles (riso, palettes, morph, print), /mint. Layout holds the
   background, MathBot, footer and SiteNav: the links sit on one pen line and an epicycle rides it to the active page.
 

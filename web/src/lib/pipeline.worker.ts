@@ -1,8 +1,10 @@
 // Runs the whole pipeline off the main thread so the page stays smooth.
 import { spectrumOfPath } from "./fourier";
-import { densityFor, dropMasked, stipple, tour } from "./pipeline";
+import { bestTour, densityFor, dropMasked, stipple } from "./pipeline";
+import { PIECE } from "./piece";
 
-export type PipelineRequest = { rgba: Uint8ClampedArray; npts: number; seed: number };
+/** Pixels in; the piece is always made with the mint recipe (lib/piece.ts). */
+export type PipelineRequest = { rgba: Uint8ClampedArray };
 export type PipelineMessage =
   | { type: "progress"; stage: string; frac: number }
   | { type: "done"; re: Float64Array; im: Float64Array; lineX: Float32Array; lineY: Float32Array; length: number; ms: number }
@@ -14,13 +16,13 @@ const post = (m: PipelineMessage, transfer: Transferable[] = []) =>
 self.onmessage = (e: MessageEvent<PipelineRequest>) => {
   const t0 = performance.now();
   try {
-    const { rgba, npts, seed } = e.data;
+    const { rgba } = e.data;
     const progress = (stage: string, frac: number) => post({ type: "progress", stage, frac });
     progress("Reading the image", 0);
     const { dens, masked } = densityFor(rgba);
-    const st = stipple(dens, npts, 20, seed, progress);
+    const st = stipple(dens, PIECE.dots, PIECE.lloyd, PIECE.seed, progress);
     const { xs, ys } = masked ? dropMasked(st.xs, st.ys, dens) : st;
-    const order = tour(xs, ys, progress);
+    const order = bestTour(xs, ys, progress);
     progress("Writing the equation", 1);
     const lx = new Float32Array(order.length), ly = new Float32Array(order.length);
     let length = 0;

@@ -7,16 +7,18 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { centre, M, reconstruct, SIZE, spectrumFromTerms, topTerms } from "@/lib/fourier";
 import { colourAt, liftForDark } from "@/lib/draw";
+import { PIECE } from "@/lib/piece";
+import { site } from "@/lib/site";
 
 /*
  Apple-style pinned scroll story. The canvas stays put while the page scrolls; scroll position
  drives one timeline, p from 0 to 1:
    A  0.00-0.14  the NFT floats in 3D
-   B  0.14-0.34  its pixels become 16,000 dots that fly to their places and turn to ink
+   B  0.14-0.34  its pixels become 2,000 dots (PIECE.dots) that fly to their places and turn to ink
    C  0.34-0.50  one line draws through every dot
    D  0.50-0.76  the camera swings round: the line is a stack of spinning circles
    E  0.76-0.86  back to the front, the stack flattens into the drawing: the equation
-   F  0.86-1.00  the reveal: 8 terms sharpen to 3,000
+   F  0.86-1.00  the reveal: 8 terms sharpen to the full piece (PIECE.terms)
 */
 
 const U = 10 / SIZE; // drawing units -> world units (the art is 10 units square)
@@ -30,14 +32,14 @@ const win = (p: number, a: number, b: number, f = 0.02) => Math.min(seg(p, a - f
 
 const CHAPTERS = [
   { a: -0.1, b: 0.115, kicker: "One line · one equation · every piece", title: "Your PFP,\nas one equation.", body: "Scroll, and watch an NFT turn into maths." },
-  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: "16,000 dots settle on the character. Outlines, eyes and mouth get the most; the flat background gets none." },
-  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 40,000 px of unbroken line." },
+  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: "2,000 dots settle on the character, the same number in every minted piece. Outlines, eyes and mouth get the most; the flat background gets none." },
+  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 12,000 px of unbroken line." },
   { a: 0.535, b: 0.725, kicker: "03 · Circles", title: "The line is a stack\nof spinning circles.", body: "Each circle spins at its own speed, riding on the tip of the one before. The last tip traces the face." },
   { a: 0.77, b: 0.84, kicker: "04 · The equation", title: "That stack\nis the equation.", body: "Stored on chain as numbers. The contract draws the picture from them, every time." },
   { a: 0.885, b: 1.02, kicker: "05 · The reveal", title: "Every piece sharpens\nas the mint fills.", body: "Everyone mints a scribble. As the collection sells, the contract draws more terms of every equation." },
 ];
 
-const stageFor = (n: number) => (n < 60 ? "Mint" : n < 400 ? "25% sold" : n < 3000 ? "50% sold" : "Sell-out");
+const stageFor = (n: number) => site.reveal.filter((r) => n >= r.terms).at(-1)!.at;
 
 export default function ScrollStory() {
   const section = useRef<HTMLElement>(null);
@@ -166,7 +168,7 @@ export default function ScrollStory() {
         const { xs, ys } = reconstruct(spec, N);
         for (let i = 0; i <= M; i++) { const v = W(xs[i % M], ys[i % M], 0.002); fourierPos.set([v.x, v.y, v.z], i * 3); }
       };
-      writeFourier(3000);
+      writeFourier(PIECE.terms);
       const gradGeo = new LineGeometry();
       gradGeo.setPositions(fourierPos);
       const cols: number[] = [];
@@ -186,7 +188,7 @@ export default function ScrollStory() {
       };
 
       // Circles: a stack of rings, each one step deeper towards the viewer.
-      const wheel = topTerms(spec, 3000, RINGS);
+      const wheel = topTerms(spec, PIECE.terms, RINGS);
       const c0 = centre(spec);
       const ringGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 97 }, (_, i) => new THREE.Vector3(Math.cos((i / 96) * Math.PI * 2), Math.sin((i / 96) * Math.PI * 2), 0)));
       const rings = wheel.map((w, j) => {
@@ -221,7 +223,7 @@ export default function ScrollStory() {
       resize();
 
       // ---- the timeline
-      let target = 0, cur = 0, lastN = 3000;
+      let target = 0, cur = 0, lastN: number = PIECE.terms;
       const onScroll = () => {
         const r = sec.getBoundingClientRect();
         target = clamp(-r.top / (r.height - window.innerHeight));
@@ -261,8 +263,8 @@ export default function ScrollStory() {
         // D: circles trace the line; E: flatten; F: reveal
         const trace = seg(p, 0.53, 0.79);
         const circlesOn = seg(p, 0.5, 0.54) * (1 - seg(p, 0.8, 0.86));
-        let N = 3000;
-        if (p > 0.87) N = Math.round(Math.exp(Math.log(8) + (Math.log(3000) - Math.log(8)) * ease(seg(p, 0.89, 0.97))));
+        let N: number = PIECE.terms;
+        if (p > 0.87) N = Math.round(Math.exp(Math.log(8) + (Math.log(PIECE.terms) - Math.log(8)) * ease(seg(p, 0.89, 0.97))));
         if (N !== lastN) { refreshFourier(N); lastN = N; }
         if (counter.current) counter.current.textContent = N.toLocaleString();
         if (stage.current) stage.current.textContent = stageFor(N);
@@ -368,7 +370,7 @@ export default function ScrollStory() {
                 <p className="mt-5 max-w-md text-[16px] leading-relaxed text-ink/70">{c.body}</p>
                 {i === 5 && (
                   <p className="mt-6 flex items-baseline gap-3 font-mono text-[12px] uppercase tracking-[0.08em]">
-                    <span ref={counter} className="font-display text-5xl normal-case tracking-normal text-ink">3,000</span>
+                    <span ref={counter} className="font-display text-5xl normal-case tracking-normal text-ink">{PIECE.terms.toLocaleString("en-US")}</span>
                     <span className="text-ink/60">terms ·</span>
                     <span ref={stage} className="text-ring">Sell-out</span>
                   </p>

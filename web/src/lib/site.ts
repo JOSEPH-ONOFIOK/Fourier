@@ -1,3 +1,5 @@
+import { PIECE } from "./piece";
+
 // Project settings. Name and handle are placeholders until decided (see the brief).
 export const site = {
   name: "Fourier Line Art", // PLACEHOLDER: collection name not decided
@@ -10,7 +12,7 @@ export const site = {
     { at: "Mint", pct: 0, terms: 8 },
     { at: "25% sold", pct: 25, terms: 60 },
     { at: "50% sold", pct: 50, terms: 400 },
-    { at: "Sell-out", pct: 100, terms: 3000 },
+    { at: "Sell-out", pct: 100, terms: PIECE.terms }, // the full piece
   ],
   revealFallbackHours: 72,
 };

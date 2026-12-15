@@ -5,6 +5,7 @@ import EpicycleCanvas from "./EpicycleCanvas";
 import { M, reconstruct, type Spectrum } from "@/lib/fourier";
 import { fitCanvas, loadSampler, PALETTES, strokeRange, type Palette, type Sampler } from "@/lib/draw";
 import { loadHero } from "@/lib/assets";
+import { PIECE } from "@/lib/piece";
 
 const ORDER: Palette[] = ["original", "gradient", "neon", "gold", "ink", "ocean"];
 
@@ -26,7 +27,7 @@ function Tile({ spec, palette, path, sampler }: { spec: Spectrum; palette: Palet
       onMouseEnter={() => setLive(true)} onMouseLeave={() => setLive(false)}
       onFocus={() => setLive(true)} onBlur={() => setLive(false)} tabIndex={0}
     >
-      {live ? <EpicycleCanvas spec={spec} terms={3000} palette={palette} drawSeconds={7} holdSeconds={2} circles={90} sampler={sampler} label={`${p.name} palette being drawn`} />
+      {live ? <EpicycleCanvas spec={spec} terms={PIECE.terms} palette={palette} drawSeconds={7} holdSeconds={2} circles={90} sampler={sampler} label={`${p.name} palette being drawn`} />
         : <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label={`Portrait in the ${p.name} palette`} />}
       <figcaption className={`flex items-center justify-between px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.08em] ${p.bg.startsWith("#1") || p.bg.startsWith("#0") ? "text-ink/70" : "text-paper/70"}`}>
         <span>{p.name}</span>
@@ -43,7 +44,7 @@ export default function Gallery() {
   const [sampler, setSampler] = useState<Sampler | null>(null);
   useEffect(() => {
     let live = true;
-    loadHero().then((s) => { if (live) { setSpec(s); setPath(reconstruct(s, 3000)); } });
+    loadHero().then((s) => { if (live) { setSpec(s); setPath(reconstruct(s, PIECE.terms)); } });
     loadSampler("/hero.png").then((f) => { if (live) setSampler(() => f); });
     return () => { live = false; };
   }, []);

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import EpicycleCanvas from "./EpicycleCanvas";
 import { firstTerms, M, reconstruct, SIZE, type Spectrum } from "@/lib/fourier";
 import { colourAt, loadSampler, PALETTES, strokeRange, type Palette, type Sampler } from "@/lib/draw";
-import { CODE_N, decodeEquation, encodeEquation } from "@/lib/equationCode";
+import { decodeEquation, encodeEquation } from "@/lib/equationCode";
+import { circles, PIECE } from "@/lib/piece";
 import { playEquation, type Playing } from "@/lib/sound";
 import Scope from "./Scope";
 import type { PipelineMessage } from "@/lib/pipeline.worker";
@@ -18,11 +19,6 @@ type Result = {
   shared?: boolean;
 };
 
-const DETAIL = [
-  { id: "loose", label: "Loose", npts: 6000 },
-  { id: "medium", label: "Medium", npts: 11000 },
-  { id: "sharp", label: "Sharp", npts: 16000 },
-] as const;
 
 const SAMPLES = ["/test-a.png", "/test-b.png", "/test-c.png", "/hero.png"]; // made-up example characters, then the hero
 
@@ -50,7 +46,6 @@ function download(name: string, blob: Blob) {
 }
 
 export default function Studio() {
-  const [detail, setDetail] = useState<(typeof DETAIL)[number]["id"]>("medium");
   const [palette, setPalette] = useState<Palette>("original");
   const [sampler, setSampler] = useState<Sampler | null>(null);
   const [busy, setBusy] = useState<{ stage: string; frac: number } | null>(null);
@@ -78,7 +73,7 @@ export default function Studio() {
       const code = new URLSearchParams(window.location.hash.slice(1)).get("eq");
       const spec = code ? decodeEquation(code) : null;
       if (spec) {
-        setResult({ spec, terms: CODE_N, shared: true });
+        setResult({ spec: spec.spec, terms: spec.terms, shared: true });
         setPhoto(null); // a shared equation has no image of its own
         setSampler(null);
       }
@@ -112,18 +107,17 @@ export default function Studio() {
         if (m.type === "progress") setBusy({ stage: m.stage, frac: m.frac });
         else if (m.type === "done") {
           setBusy(null);
-          setResult({ spec: { re: m.re, im: m.im }, terms: 3000, line: { xs: m.lineX, ys: m.lineY }, length: m.length, ms: m.ms });
+          setResult({ spec: { re: m.re, im: m.im }, terms: PIECE.terms, line: { xs: m.lineX, ys: m.lineY }, length: m.length, ms: m.ms });
           w.terminate();
           if (window.location.hash) history.replaceState(null, "", window.location.pathname);
         } else { setBusy(null); setError(m.message); w.terminate(); }
       };
-      const npts = DETAIL.find((d) => d.id === detail)!.npts;
-      w.postMessage({ rgba, npts, seed: 7 }, [rgba.buffer]);
+      w.postMessage({ rgba }, [rgba.buffer]);
     } catch {
       setBusy(null);
       setError("Couldn't read that image. Try a JPG or PNG.");
     }
-  }, [detail]);
+  }, []);
 
   // example NFTs from our collections; each press takes the next one
   const sampleIdx = useRef(0);
@@ -191,17 +185,6 @@ export default function Studio() {
         </div>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="label mb-2">Detail</legend>
-          <div className="segmented">
-            {DETAIL.map((d) => (
-              <button key={d.id} type="button" aria-pressed={detail === d.id} onClick={() => setDetail(d.id)} disabled={!!busy}>
-                {d.label}<span>{(d.npts / 1000).toFixed(0)}k dots</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-2">
           <legend className="label mb-2">Line colour</legend>
           <div className="segmented">
             <button type="button" aria-pressed={usable === "original"} disabled={!sampler} onClick={() => setPalette("original")}>Original<span>its own colours</span></button>
@@ -209,13 +192,13 @@ export default function Studio() {
             <button type="button" aria-pressed={usable === "ink"} onClick={() => setPalette("ink")}>Chalk<span>one colour</span></button>
           </div>
         </fieldset>
-        <p className="text-[12px] text-ink/50">Change detail, then run the image again. Risograph and premium palettes come with the mint.</p>
+        <p className="text-[12px] text-ink/50">Every piece is {PIECE.dots.toLocaleString("en-US")} dots and {circles(PIECE.terms).toLocaleString("en-US")} circles, the same size that gets minted. Risograph and premium palettes come with the mint.</p>
       </div>
 
       {/* Output */}
       <div className="sheet relative overflow-hidden">
         <div className="flex items-center justify-between border-b border-ink/10 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink/60">
-          <span>{result?.shared ? `Shared equation · ${2 * CODE_N + 1} terms` : result ? `${(2 * result.terms + 1).toLocaleString()} terms · one continuous line` : "Output"}</span>
+          <span>{result ? `${result.shared ? "Shared equation" : "One continuous line"} · ${circles(result.terms).toLocaleString("en-US")} terms` : "Output"}</span>
           {result?.length ? <span>{Math.round(result.length).toLocaleString()} px · {(result.ms! / 1000).toFixed(1)} s</span> : null}
         </div>
         <div className="relative transition-colors duration-300" style={result ? { background: PALETTES[usable].bg } : undefined}>

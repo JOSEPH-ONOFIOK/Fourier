@@ -6,7 +6,7 @@ import { fitCanvas, strokeRange } from "@/lib/draw";
 import { loadHero } from "@/lib/assets";
 import { site } from "@/lib/site";
 
-const termsAt = (pct: number) => (pct >= 100 ? 3000 : pct >= 50 ? 400 : pct >= 25 ? 60 : 8);
+const termsAt = (pct: number) => site.reveal.filter((r) => pct >= r.pct).at(-1)!.terms;
 
 /** Mint progress -> how many terms every piece draws. A demo until the contract is live. */
 export default function RevealMeter() {

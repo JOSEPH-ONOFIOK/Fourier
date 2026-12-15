@@ -260,9 +260,30 @@ export function stipple(dens: Float32Array, npts: number, iters: number, seed: n
   return { xs, ys };
 }
 
+/**
+ * One line through every dot, without long stray jumps. A single tour can get stuck with one long
+ * straight jump across the picture (a local optimum), and which neighbour count avoids it depends on
+ * the image, so this tries four and keeps the tour whose longest jump is shortest, then the shortest
+ * tour. Deterministic: the same dots always give the same line. ~20 ms a tour at 2,000 dots.
+ */
+export function bestTour(xs: Float64Array, ys: Float64Array, progress: Progress) {
+  let best: Int32Array | null = null, bestMax = Infinity, bestLen = Infinity;
+  const Ks = [10, 16, 24, 32];
+  Ks.forEach((K, r) => {
+    const o = tour(xs, ys, (s, f) => progress(s, (r + f) / Ks.length), K);
+    let len = 0, mx = 0;
+    for (let i = 0; i < o.length; i++) {
+      const a = o[i], b = o[(i + 1) % o.length], d = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
+      len += d; mx = Math.max(mx, d);
+    }
+    if (mx < bestMax - 1e-9 || (Math.abs(mx - bestMax) <= 1e-9 && len < bestLen)) { best = o; bestMax = mx; bestLen = len; }
+  });
+  return best!;
+}
+
 /** One closed route through every dot: nearest neighbour, then 2-opt and Or-opt. Returns visiting order. */
-export function tour(xs: Float64Array, ys: Float64Array, progress: Progress) {
-  const n = xs.length, K = 10;
+export function tour(xs: Float64Array, ys: Float64Array, progress: Progress, K = 10) {
+  const n = xs.length;
   const d = (a: number, b: number) => Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
   const grid = new Grid(xs, ys, Math.max(2, Math.round(SIZE / Math.sqrt(n))));
   const nb = new Int32Array(n * K);
