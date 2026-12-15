@@ -94,6 +94,51 @@ export function inkMap(rgba: Uint8ClampedArray) {
   return d;
 }
 
+/** Greyscale min/max over a (2r+1) square, done as two passes. */
+function squareFilter(src: Float32Array, r: number, max: boolean) {
+  const a = new Float32Array(src.length), out = new Float32Array(src.length);
+  const pick = max ? Math.max : Math.min;
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      let m = src[y * SIZE + x];
+      for (let d = -r; d <= r; d++) m = pick(m, src[y * SIZE + Math.min(SIZE - 1, Math.max(0, x + d))]);
+      a[y * SIZE + x] = m;
+    }
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      let m = a[y * SIZE + x];
+      for (let d = -r; d <= r; d++) m = pick(m, a[Math.min(SIZE - 1, Math.max(0, y + d)) * SIZE + x]);
+      out[y * SIZE + x] = m;
+    }
+  return out;
+}
+
+/**
+ * Ink density for drawn NFT art (cartoon PFPs with dark outlines). The line is drawn light on a dark
+ * ground, so: thin dark strokes (outlines, eyes, mouths: a black-hat filter finds dark details narrower
+ * than ~13 px) get the most dots and come out as bright line work; fills get a few dots by brightness;
+ * big dark areas stay sparse. Tuned on the Mochi and Nōmi PFPs.
+ */
+export function artMap(rgba: Uint8ClampedArray) {
+  const n = SIZE * SIZE, g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = (0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2]) / 255;
+  const closed = squareFilter(squareFilter(g, 6, true), 6, false);
+  const d = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const stroke = Math.min(1, Math.max(0, (closed[i] - g[i]) * 3));
+    d[i] = 1.2 * stroke + 0.06 * Math.pow(g[i], 1.8) + 0.003;
+  }
+  return d;
+}
+
+/** Density for any image: drawn art on a flat background gets artMap (background masked off);
+ *  anything else (photos, busy backgrounds) gets inkMap. */
+export function densityFor(rgba: Uint8ClampedArray) {
+  const art = artMap(rgba);
+  if (maskFlatBackground(rgba, art)) return { dens: art, masked: true };
+  return { dens: inkMap(rgba), masked: false };
+}
+
 /**
  * Most PFP NFTs sit on one flat background colour. If all four corners share a colour and it covers
  * at least 15% of the image, those pixels get (almost) no ink, so the whole line goes to the character.

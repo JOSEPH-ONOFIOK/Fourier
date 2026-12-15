@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 font-mono text-[11px] text-ink/50">
           <span>{site.name} · one line, one equation</span>
-          <span>Test art: Nouns (CC0, public domain). Not affiliated with Nouns DAO.</span>
+          <span>Example art: Mochi and Nōmi, from our own collections.</span>
         </footer>
       </body>
     </html>

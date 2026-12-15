@@ -30,8 +30,8 @@ const win = (p: number, a: number, b: number, f = 0.02) => Math.min(seg(p, a - f
 
 const CHAPTERS = [
   { a: -0.1, b: 0.115, kicker: "One line · one equation · every piece", title: "Your PFP,\nas one equation.", body: "Scroll, and watch an NFT turn into maths." },
-  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: "16,000 dots settle on the character: packed tight where it is dark, loose where it is light. The flat background gets none." },
-  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 35,000 px of unbroken line." },
+  { a: 0.16, b: 0.31, kicker: "01 · Ink", title: "Every pixel\nbecomes ink.", body: "16,000 dots settle on the character. Outlines, eyes and mouth get the most; the flat background gets none." },
+  { a: 0.355, b: 0.49, kicker: "02 · One line", title: "The pen\nnever lifts.", body: "One route visits every dot once and comes back to the start. About 40,000 px of unbroken line." },
   { a: 0.535, b: 0.725, kicker: "03 · Circles", title: "The line is a stack\nof spinning circles.", body: "Each circle spins at its own speed, riding on the tip of the one before. The last tip traces the face." },
   { a: 0.77, b: 0.84, kicker: "04 · The equation", title: "That stack\nis the equation.", body: "Stored on chain as numbers. The contract draws the picture from them, every time." },
   { a: 0.885, b: 1.02, kicker: "05 · The reveal", title: "Every piece sharpens\nas the mint fills.", body: "Everyone mints a scribble. As the collection sells, the contract draws more terms of every equation." },
@@ -77,9 +77,6 @@ export default function ScrollStory() {
       // ---- A: the photo, on a plane
       const tex = new THREE.Texture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.magFilter = THREE.NearestFilter; // keep pixel art crisp
-      tex.minFilter = THREE.NearestFilter;
-      tex.generateMipmaps = false;
       tex.needsUpdate = true;
       const photo = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
       art.add(photo);
@@ -144,12 +141,21 @@ export default function ScrollStory() {
       dots.frustumCulled = false;
       art.add(dots);
 
-      // ---- C: the one line through the dots (ink)
+      // ---- C: the one line through the dots, in the NFT's own colours
+      const tmpInk = new THREE.Color();
       const linePos: number[] = [];
       for (let i = 0; i <= n; i++) { const v = W(tourPts[2 * (i % n)], tourPts[2 * (i % n) + 1], 0.001); linePos.push(v.x, v.y, v.z); }
       const inkGeo = new LineGeometry();
       inkGeo.setPositions(linePos);
-      const inkMat = new LineMaterial({ color: 0xede6d8, linewidth: 1.3, transparent: true, opacity: 1 });
+      const inkCols: number[] = [];
+      const lift = (v: number) => Math.min(1, (v * 1.15 + 18) / 255);
+      for (let i = 0; i <= n; i++) {
+        const x = Math.min(SIZE - 1, tourPts[2 * (i % n)] | 0), y = Math.min(SIZE - 1, tourPts[2 * (i % n) + 1] | 0), q = (y * SIZE + x) * 4;
+        tmpInk.setRGB(lift(pix[q]), lift(pix[q + 1]), lift(pix[q + 2]), THREE.SRGBColorSpace);
+        inkCols.push(tmpInk.r, tmpInk.g, tmpInk.b);
+      }
+      inkGeo.setColors(inkCols);
+      const inkMat = new LineMaterial({ vertexColors: true, linewidth: 1.3, transparent: true, opacity: 1 }); // the line wears the NFT's own colours
       const inkLine = new Line2(inkGeo, inkMat);
       inkLine.frustumCulled = false;
       art.add(inkLine);

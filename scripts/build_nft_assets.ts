@@ -1,7 +1,7 @@
 // Builds the website's art assets from NFT images (web/public), using the site's own pipeline.
 //
-//   .venv/bin/python -I scripts/to_rgba.py art/nouns/*.png      # PNG -> 512x512 raw RGBA next to it
-//   cd web && npx tsx ../scripts/build_nft_assets.ts ../art/nouns/hero.rgba ../art/nouns/partner.rgba
+//   .venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png   # PNG -> 512x512 raw RGBA next to it
+//   cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba
 //
 // Writes:
 //   hero.json        the hero piece's equation, |k| <= 3000   {M, size, terms: [[k, re, im], ...]}
@@ -10,7 +10,7 @@
 //   morph.json       hero + partner equations, |k| <= 800, partner aligned to start where the hero does
 import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
-import { dropMasked, inkMap, maskFlatBackground, stipple, tour } from "../web/src/lib/pipeline";
+import { densityFor, dropMasked, maskFlatBackground, stipple, tour } from "../web/src/lib/pipeline";
 import { kToBin, M, SIZE, spectrumOfPath, type Spectrum } from "../web/src/lib/fourier";
 
 const [heroFile, partnerFile] = process.argv.slice(2);
@@ -40,7 +40,7 @@ const terms = (N: number, f: (k: number) => [number, number]) => {
 
 // ---- hero: 16,000 dots, one line, equation
 const hero = new Uint8ClampedArray(readFileSync(heroFile));
-const heroLine = oneLine(masked(hero, inkMap(hero)), 16000);
+const heroLine = oneLine(densityFor(hero).dens, 16000);
 const heroSpec = spectrumOfPath(heroLine.xs, heroLine.ys);
 writeFileSync(`${OUT}/hero.json`, JSON.stringify({ M, size: SIZE, terms: terms(3000, (k) => get(heroSpec, k)) }));
 writeFileSync(`${OUT}/hero-line.bin`, lineBin(heroLine));
@@ -57,7 +57,7 @@ for (const [tag, ch] of [["c", 0], ["m", 1], ["y", 2]] as const) {
 // ---- morph partner, aligned so both lines start at the most similar point and run the same way
 const N = 800;
 const partnerPx = new Uint8ClampedArray(readFileSync(partnerFile));
-const partnerLine = oneLine(masked(partnerPx, inkMap(partnerPx)), 16000);
+const partnerLine = oneLine(densityFor(partnerPx).dens, 16000);
 const partner = spectrumOfPath(partnerLine.xs, partnerLine.ys);
 let best = { cost: Infinity, shift: 0, rev: false };
 const turned = (k: number, shift: number, rev: boolean): [number, number] => {

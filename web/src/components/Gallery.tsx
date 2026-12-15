@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import EpicycleCanvas from "./EpicycleCanvas";
 import { M, reconstruct, type Spectrum } from "@/lib/fourier";
-import { fitCanvas, PALETTES, strokeRange, type Palette } from "@/lib/draw";
+import { fitCanvas, loadSampler, PALETTES, strokeRange, type Palette, type Sampler } from "@/lib/draw";
 import { loadHero } from "@/lib/assets";
 
-const ORDER: Palette[] = ["gradient", "neon", "gold", "ink", "ocean", "plum"];
+const ORDER: Palette[] = ["original", "gradient", "neon", "gold", "ink", "ocean"];
 
-function Tile({ spec, palette, path }: { spec: Spectrum; palette: Palette; path: { xs: Float64Array; ys: Float64Array } }) {
+function Tile({ spec, palette, path, sampler }: { spec: Spectrum; palette: Palette; path: { xs: Float64Array; ys: Float64Array }; sampler: Sampler }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
   const p = PALETTES[palette];
@@ -17,8 +17,8 @@ function Tile({ spec, palette, path }: { spec: Spectrum; palette: Palette; path:
     const c = ref.current!, ctx = c.getContext("2d")!;
     const { w, dpr } = fitCanvas(c, 1.5);
     ctx.clearRect(0, 0, w, w);
-    strokeRange(ctx, path.xs, path.ys, 0, M, w, palette, 0.75 * dpr);
-  }, [live, palette, path]);
+    strokeRange(ctx, path.xs, path.ys, 0, M, w, palette, 0.75 * dpr, M, sampler);
+  }, [live, palette, path, sampler]);
   return (
     <figure
       className="group relative cursor-pointer overflow-hidden border border-ink/10 transition-transform duration-300 hover:-translate-y-1 hover:shadow-[0_24px_40px_-24px_rgba(0,0,0,0.7)]"
@@ -26,7 +26,7 @@ function Tile({ spec, palette, path }: { spec: Spectrum; palette: Palette; path:
       onMouseEnter={() => setLive(true)} onMouseLeave={() => setLive(false)}
       onFocus={() => setLive(true)} onBlur={() => setLive(false)} tabIndex={0}
     >
-      {live ? <EpicycleCanvas spec={spec} terms={3000} palette={palette} drawSeconds={7} holdSeconds={2} circles={90} label={`${p.name} palette being drawn`} />
+      {live ? <EpicycleCanvas spec={spec} terms={3000} palette={palette} drawSeconds={7} holdSeconds={2} circles={90} sampler={sampler} label={`${p.name} palette being drawn`} />
         : <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label={`Portrait in the ${p.name} palette`} />}
       <figcaption className={`flex items-center justify-between px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.08em] ${p.bg.startsWith("#1") || p.bg.startsWith("#0") ? "text-ink/70" : "text-paper/70"}`}>
         <span>{p.name}</span>
@@ -40,9 +40,11 @@ function Tile({ spec, palette, path }: { spec: Spectrum; palette: Palette; path:
 export default function Gallery() {
   const [spec, setSpec] = useState<Spectrum | null>(null);
   const [path, setPath] = useState<{ xs: Float64Array; ys: Float64Array } | null>(null);
+  const [sampler, setSampler] = useState<Sampler | null>(null);
   useEffect(() => {
     let live = true;
     loadHero().then((s) => { if (live) { setSpec(s); setPath(reconstruct(s, 3000)); } });
+    loadSampler("/hero.png").then((f) => { if (live) setSampler(() => f); });
     return () => { live = false; };
   }, []);
   return (
@@ -50,11 +52,11 @@ export default function Gallery() {
       <div className="mb-10 grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-end">
         <h2 className="font-display text-[clamp(2.4rem,5vw,3.8rem)] leading-[0.95]">Palettes<br />are traits.</h2>
         <p className="max-w-xl text-[16px] leading-relaxed text-ink/70">
-          Each piece gets a palette at mint, and some are rarer than others. Same equation, different ink. Hover a piece to watch it draw. Rarity levels are placeholders until the trait table is set.
+          Each piece gets a palette at mint, and some are rarer than others. Same equation, different ink; Original keeps the NFT’s own colours. Hover a piece to watch it draw. Rarity levels are placeholders until the trait table is set.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        {spec && path ? ORDER.map((p) => <Tile key={p} spec={spec} palette={p} path={path} />)
+        {spec && path && sampler ? ORDER.map((p) => <Tile key={p} spec={spec} palette={p} path={path} sampler={sampler} />)
           : ORDER.map((p) => <div key={p} className="aspect-square animate-pulse bg-ink/5" />)}
       </div>
     </section>

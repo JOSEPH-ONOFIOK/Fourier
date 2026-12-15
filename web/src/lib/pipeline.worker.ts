@@ -1,6 +1,6 @@
 // Runs the whole pipeline off the main thread so the page stays smooth.
 import { spectrumOfPath } from "./fourier";
-import { dropMasked, inkMap, maskFlatBackground, stipple, tour } from "./pipeline";
+import { densityFor, dropMasked, stipple, tour } from "./pipeline";
 
 export type PipelineRequest = { rgba: Uint8ClampedArray; npts: number; seed: number };
 export type PipelineMessage =
@@ -17,8 +17,7 @@ self.onmessage = (e: MessageEvent<PipelineRequest>) => {
     const { rgba, npts, seed } = e.data;
     const progress = (stage: string, frac: number) => post({ type: "progress", stage, frac });
     progress("Reading the image", 0);
-    const dens = inkMap(rgba);
-    const masked = maskFlatBackground(rgba, dens);
+    const { dens, masked } = densityFor(rgba);
     const st = stipple(dens, npts, 20, seed, progress);
     const { xs, ys } = masked ? dropMasked(st.xs, st.ys, dens) : st;
     const order = tour(xs, ys, progress);

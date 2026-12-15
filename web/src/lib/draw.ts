@@ -8,6 +8,7 @@ export const PALETTES = {
   neon: { name: "Neon", stops: [[0, 229, 255], [180, 90, 255], [255, 60, 172]], bg: "#0d0c12", rarity: "Uncommon" },
   gold: { name: "Gold leaf", stops: [[156, 112, 38], [236, 196, 104], [255, 236, 179], [210, 160, 70]], bg: "#121014", rarity: "Rare" },
   ocean: { name: "Deep sea", stops: [[40, 110, 210], [0, 170, 200], [100, 232, 200]], bg: "#06121a", rarity: "Uncommon" },
+  original: { name: "Original", stops: [[237, 230, 216], [237, 230, 216]], bg: "#0e0d12", rarity: "Common" }, // colours come from the NFT itself (a Sampler)
   plum: { name: "Plum", stops: [[130, 60, 175], [205, 75, 170], [245, 160, 205]], bg: "#140a16", rarity: "Rare" },
 } as const;
 export type Palette = keyof typeof PALETTES;
@@ -22,21 +23,42 @@ export function colourAt(t: number, palette: Palette) {
   return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * f)).join(",")})`;
 }
 
+/** Colour of the NFT under a point (drawing coordinates, 0..SIZE), for the Original palette. */
+export type Sampler = (x: number, y: number) => string;
+
+/** Reads an image into a Sampler. Colours are lifted a little so dark parts still show on the dark ground. */
+export async function loadSampler(url: string): Promise<Sampler> {
+  const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const c = document.createElement("canvas");
+  c.width = c.height = SIZE;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const m = Math.min(img.width, img.height);
+  ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, SIZE, SIZE);
+  const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const lift = (v: number) => Math.min(255, Math.round(v * 1.15 + 18));
+  return (x, y) => {
+    const i = (Math.min(SIZE - 1, Math.max(0, y | 0)) * SIZE + Math.min(SIZE - 1, Math.max(0, x | 0))) * 4;
+    return `rgb(${lift(px[i])},${lift(px[i + 1])},${lift(px[i + 2])})`;
+  };
+}
+
 export const fit = (W: number) => ({ sc: (W / SIZE) * 0.9, off: W * 0.05 });
 
 /** Draws samples [from, to) of the path, coloured along its journey. */
 export function strokeRange(
   ctx: CanvasRenderingContext2D, xs: ArrayLike<number>, ys: ArrayLike<number>,
-  from: number, to: number, W: number, palette: Palette, width: number, n = M,
+  from: number, to: number, W: number, palette: Palette, width: number, n = M, sampler?: Sampler,
 ) {
   const { sc, off } = fit(W);
   ctx.lineWidth = width;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  const CH = Math.max(8, Math.round(n / 340));
+  const own = palette === "original" && sampler; // the NFT's own colours need short pieces to follow its detail
+  const CH = own ? 4 : Math.max(8, Math.round(n / 340));
   for (let a = from; a < to; a += CH) {
     const b = Math.min(to, a + CH);
-    ctx.strokeStyle = colourAt((a + b) / 2 / n, palette);
+    const mid = Math.floor((a + b) / 2) % n;
+    ctx.strokeStyle = own ? sampler(xs[mid], ys[mid]) : colourAt((a + b) / 2 / n, palette);
     ctx.beginPath();
     ctx.moveTo(off + xs[a % n] * sc, off + ys[a % n] * sc);
     for (let i = a + 1; i <= b; i++) ctx.lineTo(off + xs[i % n] * sc, off + ys[i % n] * sc);

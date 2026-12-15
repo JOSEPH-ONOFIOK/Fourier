@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { centre, M, reconstruct, topTerms, type Spectrum } from "@/lib/fourier";
-import { fit, lineWidthFor, RING, strokeRange, type Palette } from "@/lib/draw";
+import { fit, lineWidthFor, RING, strokeRange, type Palette, type Sampler } from "@/lib/draw";
 
 type Props = {
   spec: Spectrum;
@@ -12,11 +12,12 @@ type Props = {
   drawSeconds?: number;
   holdSeconds?: number;
   label?: string;
+  sampler?: Sampler; // for the Original palette
 };
 
 /** Spinning circles (the equation's terms) drawing the one-line picture, on a loop. */
 export default function EpicycleCanvas({
-  spec, terms, palette = "gradient", circles = 140, drawSeconds = 14, holdSeconds = 3, label,
+  spec, terms, palette = "gradient", circles = 140, drawSeconds = 14, holdSeconds = 3, label, sampler,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const path = useMemo(() => reconstruct(spec, terms), [spec, terms]);
@@ -36,7 +37,7 @@ export default function EpicycleCanvas({
       if (w === W || w === 0) return;
       W = canvas.width = canvas.height = trail.width = trail.height = w;
       tctx.clearRect(0, 0, W, W);
-      strokeRange(tctx, path.xs, path.ys, 0, drawn, W, palette, lineWidthFor(W));
+      strokeRange(tctx, path.xs, path.ys, 0, drawn, W, palette, lineWidthFor(W), M, sampler);
     };
 
     const frame = (now: number) => {
@@ -49,7 +50,7 @@ export default function EpicycleCanvas({
       const p = reduce ? 1 : Math.min(1, el / (drawSeconds * 1000));
       const idx = Math.round(p * M);
       if (idx > drawn) {
-        strokeRange(tctx, path.xs, path.ys, drawn, idx, W, palette, lineWidthFor(W));
+        strokeRange(tctx, path.xs, path.ys, drawn, idx, W, palette, lineWidthFor(W), M, sampler);
         drawn = idx;
       }
       ctx.clearRect(0, 0, W, W);
@@ -96,7 +97,7 @@ export default function EpicycleCanvas({
     resize();
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
-  }, [path, wheel, c0, palette, drawSeconds, holdSeconds]);
+  }, [path, wheel, c0, palette, drawSeconds, holdSeconds, sampler]);
 
   return <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label={label ?? "Circles drawing a one-line portrait"} />;
 }

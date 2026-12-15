@@ -75,9 +75,12 @@ in 3D; no symmetrical shapes. Every palette sits on a dark ground ("Ink" is now 
 screen blending; the print mockup is white pen on black paper. MathBot drops real coefficient lines down the page.
 
 ### NFT art + pages (2026-12-14)
-- All site art comes from NFT images, not photos. Stand-in art: CC0 Nouns in art/nouns/ (credits there).
-  Rebuild: `.venv/bin/python -I scripts/to_rgba.py art/nouns/*.png` then
-  `cd web && npx tsx ../scripts/build_nft_assets.ts ../art/nouns/hero.rgba ../art/nouns/partner.rgba`
+- All site art comes from NFT images, not photos. Example art: the user's own Mochi (Bibbles) and Nōmi PFPs in
+  art/examples/ (credits there; Plumps in ~/Downloads are not theirs, never publish). Rebuild:
+  `.venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png` then
+  `cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba`
+- Drawn NFT art on a flat background uses lib/pipeline.ts artMap (outlines/eyes densest, fills sparse);
+  photos and busy backgrounds keep inkMap. densityFor() picks. 'Original' palette = line in the NFT's own colours.
   → public/hero.json, hero-line.bin, riso-c/m/y.bin, morph.json. Swap in the collection's own art the same way.
   (scripts/export_web_assets.py is the old photo route and is no longer used.)
 - Flat NFT backgrounds are masked (lib/pipeline.ts maskFlatBackground + dropMasked), in the studio too,

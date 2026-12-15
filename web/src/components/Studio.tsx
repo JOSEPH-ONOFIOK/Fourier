@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import EpicycleCanvas from "./EpicycleCanvas";
 import { firstTerms, M, reconstruct, SIZE, type Spectrum } from "@/lib/fourier";
-import { colourAt, PALETTES, strokeRange, type Palette } from "@/lib/draw";
+import { colourAt, loadSampler, PALETTES, strokeRange, type Palette, type Sampler } from "@/lib/draw";
 import { CODE_N, decodeEquation, encodeEquation } from "@/lib/equationCode";
 import { playEquation, type Playing } from "@/lib/sound";
 import Scope from "./Scope";
@@ -24,7 +24,7 @@ const DETAIL = [
   { id: "sharp", label: "Sharp", npts: 16000 },
 ] as const;
 
-const SAMPLES = ["/test-a.png", "/test-b.png", "/hero.png"];
+const SAMPLES = ["/test-a.png", "/test-b.png", "/test-c.png", "/hero.png"]; // Nōmi, then the Mochi hero
 
 /** Centre-crop to a square and read 512 x 512 pixels. */
 async function pixelsOf(blob: Blob) {
@@ -51,10 +51,18 @@ function download(name: string, blob: Blob) {
 
 export default function Studio() {
   const [detail, setDetail] = useState<(typeof DETAIL)[number]["id"]>("medium");
-  const [palette, setPalette] = useState<Palette>("gradient");
+  const [palette, setPalette] = useState<Palette>("original");
+  const [sampler, setSampler] = useState<Sampler | null>(null);
   const [busy, setBusy] = useState<{ stage: string; frac: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  // Original needs the image's colours; a shared equation link has no image, so it falls back to the gradient.
+  useEffect(() => {
+    let live = true;
+    if (photo) loadSampler(photo).then((f) => { if (live) setSampler(() => f); });
+    return () => { live = false; };
+  }, [photo]);
+  const usable: Palette = palette === "original" && !sampler ? "gradient" : palette;
   const [result, setResult] = useState<Result | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [copied, setCopied] = useState(false);
@@ -71,7 +79,8 @@ export default function Studio() {
       const spec = code ? decodeEquation(code) : null;
       if (spec) {
         setResult({ spec, terms: CODE_N, shared: true });
-        document.getElementById("studio")?.scrollIntoView();
+        setPhoto(null); // a shared equation has no image of its own
+        setSampler(null);
       }
     };
     queueMicrotask(read);
@@ -116,7 +125,7 @@ export default function Studio() {
     }
   }, [detail]);
 
-  // CC0 test NFTs (Nouns); each press takes the next one
+  // example NFTs from our collections; each press takes the next one
   const sampleIdx = useRef(0);
   const useSample = async () => {
     const f = SAMPLES[sampleIdx.current++ % SAMPLES.length];
@@ -139,7 +148,7 @@ export default function Studio() {
     ctx.fillStyle = PALETTES[palette].bg;
     ctx.fillRect(0, 0, W, W);
     const { xs, ys } = reconstruct(result.spec, result.terms);
-    strokeRange(ctx, xs, ys, 0, M, W, palette, 2.2);
+    strokeRange(ctx, xs, ys, 0, M, W, usable, 2.2, M, sampler ?? undefined);
     c.toBlob((b) => b && download("one-line.png", b), "image/png");
   };
 
@@ -150,7 +159,7 @@ export default function Studio() {
       return Array.from(xs, (x, i) => [x, ys[i]]);
     })();
     const d = "M" + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L") + "Z";
-    const stroke = palette === "ink" ? colourAt(0, "ink") : "url(#g)"; // ink stays ink-on-paper
+    const stroke = palette === "ink" ? colourAt(0, "ink") : "url(#g)"; // SVG: one stroke, so Original falls back to the gradient
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -26 564 564"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${PALETTES.gradient.stops.map((c, i, a) => `<stop offset="${(i / (a.length - 1)).toFixed(2)}" stop-color="rgb(${c.join(",")})"/>`).join("")}</linearGradient></defs><rect x="-26" y="-26" width="564" height="564" fill="${PALETTES[palette].bg}"/><path d="${d}" fill="none" stroke="${stroke}" stroke-width="0.6" stroke-linejoin="round"/></svg>`;
     download("one-line.svg", new Blob([svg], { type: "image/svg+xml" }));
   };
@@ -195,8 +204,9 @@ export default function Studio() {
         <fieldset className="flex flex-col gap-2">
           <legend className="label mb-2">Line colour</legend>
           <div className="segmented">
-            <button type="button" aria-pressed={palette === "gradient"} onClick={() => setPalette("gradient")}>Gradient<span>navy to gold</span></button>
-            <button type="button" aria-pressed={palette === "ink"} onClick={() => setPalette("ink")}>Chalk<span>one colour</span></button>
+            <button type="button" aria-pressed={usable === "original"} disabled={!sampler} onClick={() => setPalette("original")}>Original<span>its own colours</span></button>
+            <button type="button" aria-pressed={usable === "gradient"} onClick={() => setPalette("gradient")}>Gradient<span>navy to gold</span></button>
+            <button type="button" aria-pressed={usable === "ink"} onClick={() => setPalette("ink")}>Chalk<span>one colour</span></button>
           </div>
         </fieldset>
         <p className="text-[12px] text-ink/50">Change detail, then run the image again. Risograph and premium palettes come with the mint.</p>
@@ -208,9 +218,9 @@ export default function Studio() {
           <span>{result?.shared ? `Shared equation · ${2 * CODE_N + 1} terms` : result ? `${(2 * result.terms + 1).toLocaleString()} terms · one continuous line` : "Output"}</span>
           {result?.length ? <span>{Math.round(result.length).toLocaleString()} px · {(result.ms! / 1000).toFixed(1)} s</span> : null}
         </div>
-        <div className="relative transition-colors duration-300" style={result ? { background: PALETTES[palette].bg } : undefined}>
+        <div className="relative transition-colors duration-300" style={result ? { background: PALETTES[usable].bg } : undefined}>
           {result ? (
-            <EpicycleCanvas key={`${palette}-${result.ms ?? "shared"}`} spec={result.spec} terms={result.terms} palette={palette} label="Your NFT being drawn by spinning circles" />
+            <EpicycleCanvas key={`${usable}-${result.ms ?? "shared"}`} spec={result.spec} terms={result.terms} palette={usable} sampler={sampler ?? undefined} label="Your NFT being drawn by spinning circles" />
           ) : (
             <div className="flex aspect-square w-full items-center justify-center p-10 text-center text-ink/40">
               <p className="font-display text-3xl italic">your picture,<br />as one equation</p>

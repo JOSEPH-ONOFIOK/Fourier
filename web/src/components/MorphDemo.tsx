@@ -62,7 +62,7 @@ export default function MorphDemo() {
           </p>
           <div className="mt-8 flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/hero.png" alt="Piece A, a Noun" className="h-14 w-14 [image-rendering:pixelated]" />
+            <img src="/hero.png" alt="Piece A, a Mochi" className="h-14 w-14" />
             <input
               type="range" min={0} max={1000} value={manual === null ? 0 : Math.round(manual * 1000)}
               onChange={(e) => setManual(Number(e.target.value) / 1000)}
@@ -70,13 +70,13 @@ export default function MorphDemo() {
               className="h-1 flex-1 cursor-pointer accent-[#ed5445]"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/partner.png" alt="Piece B, a Noun" className="h-14 w-14 [image-rendering:pixelated]" />
+            <img src="/partner.png" alt="Piece B, another Mochi" className="h-14 w-14" />
           </div>
           <p className="mt-3 flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-ink/55">
             <span ref={label}>100% A · 0% B</span>
             {manual !== null && <button type="button" onClick={() => setManual(null)} className="underline underline-offset-2 hover:text-ink">play again</button>}
           </p>
-          <p className="mt-4 text-[12px] text-ink/45">Test art: Nouns (CC0, public domain). Not affiliated.</p>
+          <p className="mt-4 text-[12px] text-ink/45">Example art: two Mochi from our own collection.</p>
         </div>
         <div className="sheet p-3">
           <canvas ref={ref} className="block aspect-square w-full" role="img" aria-label="One NFT drawn as a single line, loosening into loops and sharpening into another NFT" />

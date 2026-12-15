@@ -10,10 +10,13 @@ c.clear(skia.Color(14, 13, 18))
 stops = np.array([[96, 84, 222], [176, 60, 168], [237, 84, 69], [250, 184, 64]])
 S, ox, oy = 540 / 512, 620, 45
 p = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=1.25, StrokeJoin=skia.Paint.kRound_Join, StrokeCap=skia.Paint.kRound_Cap)
-CH = 48
+# the line wears the NFT's own colours (the Original palette), lifted a little for the dark ground
+import cv2
+px = cv2.cvtColor(cv2.imread("web/public/hero.png"), cv2.COLOR_BGR2RGB).astype(float)
+CH = 6
 for a in range(0, M, CH):
-    t = (a + CH / 2) / M * 3; i = min(2, int(t)); f = t - i
-    col = stops[i] * (1 - f) + stops[i + 1] * f
+    q = z[(a + CH // 2) % M]
+    col = np.clip(px[min(511, max(0, int(q.imag))), min(511, max(0, int(q.real)))] * 1.15 + 18, 0, 255)
     p.setColor(skia.Color(*[int(v) for v in col]))
     path = skia.Path(); seg = z[a:a + CH + 1] if a + CH < M else np.r_[z[a:], z[:1]]
     path.moveTo(ox + seg[0].real * S, oy + seg[0].imag * S)
