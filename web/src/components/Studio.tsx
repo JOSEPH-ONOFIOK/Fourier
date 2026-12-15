@@ -6,6 +6,7 @@ import { firstTerms, M, reconstruct, SIZE, type Spectrum } from "@/lib/fourier";
 import { colourAt, loadSampler, PALETTES, strokeRange, type Palette, type Sampler } from "@/lib/draw";
 import { decodeEquation, encodeEquation } from "@/lib/equationCode";
 import { circles, PIECE } from "@/lib/piece";
+import { exactPixels } from "@/lib/image";
 import { playEquation, type Playing } from "@/lib/sound";
 import Scope from "./Scope";
 import type { PipelineMessage } from "@/lib/pipeline.worker";
@@ -17,24 +18,34 @@ type Result = {
   length?: number;
   ms?: number;
   shared?: boolean;
+  exact?: boolean; // preview made by the same decoder as the mint (PNG)
 };
 
 
 const SAMPLES = ["/test-a.png", "/test-b.png", "/test-c.png", "/hero.png"]; // made-up example characters, then the hero
 
-/** Centre-crop to a square and read 512 x 512 pixels. */
+/**
+ * Image file -> 512 x 512 pixels. A PNG goes through lib/image.ts, the same decoder the mint server uses,
+ * so its preview is the exact piece that gets minted. Other formats use the browser for now, which
+ * resizes in its own way, so their preview can differ slightly from the minted piece.
+ */
 async function pixelsOf(blob: Blob) {
-  const bmp = await createImageBitmap(blob);
-  const m = Math.min(bmp.width, bmp.height);
+  const exact = await exactPixels(new Uint8Array(await blob.arrayBuffer()));
   const c = document.createElement("canvas");
   c.width = c.height = SIZE;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  if (exact) {
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(exact), SIZE, SIZE), 0, 0);
+    return { rgba: exact, preview: c.toDataURL("image/png"), exact: true };
+  }
+  const bmp = await createImageBitmap(blob);
+  const m = Math.min(bmp.width, bmp.height);
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, SIZE, SIZE);
   ctx.imageSmoothingEnabled = m >= SIZE; // pixel-art NFTs scale up with square pixels, not blur
   ctx.drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, SIZE, SIZE);
   bmp.close();
-  return { rgba: ctx.getImageData(0, 0, SIZE, SIZE).data, preview: c.toDataURL("image/png") };
+  return { rgba: ctx.getImageData(0, 0, SIZE, SIZE).data, preview: c.toDataURL("image/png"), exact: false };
 }
 
 function download(name: string, blob: Blob) {
@@ -96,7 +107,7 @@ export default function Studio() {
     stopSound.current?.(); stopSound.current = null; setPlaying(null);
     if (!blob.type.startsWith("image/")) { setError("That file isn't an image."); return; }
     try {
-      const { rgba, preview } = await pixelsOf(blob);
+      const { rgba, preview, exact } = await pixelsOf(blob);
       setPhoto(preview);
       setBusy({ stage: "Reading the image", frac: 0 });
       worker.current?.terminate();
@@ -107,7 +118,7 @@ export default function Studio() {
         if (m.type === "progress") setBusy({ stage: m.stage, frac: m.frac });
         else if (m.type === "done") {
           setBusy(null);
-          setResult({ spec: { re: m.re, im: m.im }, terms: PIECE.terms, line: { xs: m.lineX, ys: m.lineY }, length: m.length, ms: m.ms });
+          setResult({ spec: { re: m.re, im: m.im }, terms: PIECE.terms, line: { xs: m.lineX, ys: m.lineY }, length: m.length, ms: m.ms, exact });
           w.terminate();
           if (window.location.hash) history.replaceState(null, "", window.location.pathname);
         } else { setBusy(null); setError(m.message); w.terminate(); }
@@ -217,6 +228,9 @@ export default function Studio() {
           )}
         </div>
         {error && <p className="px-4 pb-3 text-sm text-ring">{error}</p>}
+        {result && !result.shared && result.exact === false && (
+          <p className="px-4 pt-2 text-[12px] text-ink/50">Close preview: this file type is resized by your browser, so the minted piece can differ slightly. PNG previews match the mint exactly.</p>
+        )}
         {result && (
           <div className="border-t border-ink/10 px-4 py-3">
             <p className="truncate font-mono text-[11px] text-ink/60" title={firstTerms(result.spec, result.terms)}>z(t) = {firstTerms(result.spec, result.terms)} + …</p>

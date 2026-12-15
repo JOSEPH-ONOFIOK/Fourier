@@ -95,8 +95,14 @@ screen blending; the print mockup is white pen on black paper. MathBot drops rea
   Stipple skips masked background pixels and Grid.nearest has no callbacks: Studio ~0.8 s for a piece (was 3.1 s). Tours use bestTour (tries K = 10/16/24/32, keeps the one with the shortest longest jump).
 - Canonical equation (2026-12-15 test): the pipeline is bit-identical in V8 (Node, Chrome) and JavaScriptCore on
   the same pixels, but any pixel change (even 1 shade) or a different resize/decoder gives a different equation.
-  So the browser is a preview only; the mint server must fetch the token image, decode/resize it one fixed way,
-  run the pinned pipeline and sign (tokenId, owner, equation hash) for the contract.
+  Fixed 2026-12-15: lib/image.ts is our own PNG decoder + area-average resize (tested exact vs Pillow on 9 PNG
+  kinds), used by the Studio, the build script and the server, so a PNG preview == the mint (same equation hash in
+  Chrome and on the server). JPEG/GIF/WebP/SVG still use the browser in the Studio ("close preview" note) and the
+  server refuses them (415) until a JPEG decoder package is added. lib/makePiece.ts = the one recipe call.
+- POST /api/piece {chainId, collection, tokenId, minter}: ownerOf check first, then tokenURI -> metadata -> image
+  (lib/token.ts: ipfs/ar/https/data only, public hosts only, re-checked redirects, size caps, IPFS gateway fallback;
+  set IPFS_GATEWAY to a dedicated gateway in prod), then the equation bytes (8,008 B) + sha256 hashes.
+  NOT done: EIP-712 signature (needs viem: npm install was not approved yet), rate limiting, the contract.
 - Pages: / (story + draw toy), /studio, /styles (riso, palettes, morph, print), /mint. Layout holds the
   background, MathBot, footer and SiteNav: the links sit on one pen line and an epicycle rides it to the active page.
 

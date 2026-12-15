@@ -1,7 +1,9 @@
 // Builds the website's art assets from NFT images (web/public), using the site's own pipeline.
 //
-//   .venv/bin/python -I scripts/to_rgba.py art/examples/hero.png art/examples/partner.png   # PNG -> 512x512 raw RGBA next to it
-//   cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.rgba ../art/examples/partner.rgba
+//   cd web && npx tsx ../scripts/build_nft_assets.ts ../art/examples/hero.png ../art/examples/partner.png
+//
+// PNGs go through web/src/lib/image.ts and the hero through lib/makePiece.ts: the same decoder and recipe
+// as the Studio and the mint server, so the site's hero is exactly the piece that image would mint.
 //
 // Writes:
 //   hero.json        the hero piece's equation at the mint size (lib/piece.ts)   {M, size, terms: [[k, re, im], ...]}
@@ -12,11 +14,13 @@ import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import { bestTour, densityFor, dropMasked, maskFlatBackground, stipple } from "../web/src/lib/pipeline";
-import { fft, kToBin, M, SIZE, spectrumOfPath, type Spectrum } from "../web/src/lib/fourier";
+import { fft, kToBin, M, SIZE, type Spectrum } from "../web/src/lib/fourier";
 import { PIECE } from "../web/src/lib/piece";
+import { exactPixels } from "../web/src/lib/image";
+import { makePiece } from "../web/src/lib/makePiece";
 
 const [heroFile, partnerFile] = process.argv.slice(2);
-if (!heroFile || !partnerFile) throw new Error("usage: build_nft_assets.ts hero.rgba partner.rgba");
+if (!heroFile || !partnerFile) throw new Error("usage: build_nft_assets.ts hero.png partner.png");
 const OUT = resolve(__dirname, "../web/public");
 const quiet = () => {};
 
@@ -41,9 +45,34 @@ const terms = (N: number, f: (k: number) => [number, number]) => {
 };
 
 // ---- hero: made exactly like a minted piece (lib/piece.ts)
-const hero = new Uint8ClampedArray(readFileSync(heroFile));
-const heroLine = oneLine(densityFor(hero).dens, PIECE.dots);
-const heroSpec = spectrumOfPath(heroLine.xs, heroLine.ys);
+const load = async (f: string) => {
+  const px = await exactPixels(new Uint8Array(readFileSync(f)));
+  if (!px) throw new Error(`${f}: only PNG is decoded exactly`);
+  return px;
+};
+// The site shows the exact 512 x 512 pixels the pipeline read, so the Studio's "try the hero" equals hero.json.
+async function writePng(file: string, rgba: Uint8ClampedArray) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b: Uint8Array) => { let c = 0xffffffff; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+    dv.setUint32(0, data.length); out.set(Buffer.from(type, "ascii"), 4); out.set(data, 8);
+    dv.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  const raw = new Uint8Array(SIZE * (SIZE * 3 + 1));
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) for (let c = 0; c < 3; c++) raw[y * (SIZE * 3 + 1) + 1 + x * 3 + c] = rgba[(y * SIZE + x) * 4 + c];
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  const ihdr = new Uint8Array(13); const dv = new DataView(ihdr.buffer); dv.setUint32(0, SIZE); dv.setUint32(4, SIZE); ihdr.set([8, 2, 0, 0, 0], 8);
+  writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))]));
+}
+
+(async () => {
+const hero = await load(heroFile);
+await writePng(`${OUT}/hero.png`, hero);
+const made = makePiece(hero);
+const heroLine = { xs: Float64Array.from(made.lineX), ys: Float64Array.from(made.lineY) };
+const heroSpec = made.spec;
 writeFileSync(`${OUT}/hero.json`, JSON.stringify({ M, size: SIZE, terms: terms(PIECE.terms, (k) => get(heroSpec, k)) }));
 writeFileSync(`${OUT}/hero-line.bin`, lineBin(heroLine));
 let heroLen = 0;
@@ -69,7 +98,8 @@ const dotsOf = (px: Uint8ClampedArray) => {
   const { xs, ys } = dropMasked(st.xs, st.ys, d);
   return Array.from(xs, (x, i) => [x, ys[i]]);
 };
-const partnerPx = new Uint8ClampedArray(readFileSync(partnerFile));
+const partnerPx = await load(partnerFile);
+await writePng(`${OUT}/partner.png`, partnerPx);
 const pairs: { a: number[][]; b: number[][] } = JSON.parse(execFileSync(
   resolve(__dirname, "../.venv/bin/python"), ["-I", resolve(__dirname, "match_dots.py")],
   { input: JSON.stringify({ a: dotsOf(hero), b: dotsOf(partnerPx) }), maxBuffer: 1 << 26 }).toString());
@@ -100,3 +130,4 @@ const onClock = (P: number[][]): Spectrum => {
 const sa = onClock(A), sb = onClock(B);
 writeFileSync(`${OUT}/morph.json`, JSON.stringify({ N, a: terms(N, (k) => get(sa, k)), b: terms(N, (k) => get(sb, k)) }));
 console.log(`morph: ${n} paired dots`);
+})();
