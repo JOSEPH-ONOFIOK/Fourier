@@ -97,12 +97,16 @@ screen blending; the print mockup is white pen on black paper. MathBot drops rea
   the same pixels, but any pixel change (even 1 shade) or a different resize/decoder gives a different equation.
   Fixed 2026-12-15: lib/image.ts is our own PNG decoder + area-average resize (tested exact vs Pillow on 9 PNG
   kinds), used by the Studio, the build script and the server, so a PNG preview == the mint (same equation hash in
-  Chrome and on the server). JPEG/GIF/WebP/SVG still use the browser in the Studio ("close preview" note) and the
-  server refuses them (415) until a JPEG decoder package is added. lib/makePiece.ts = the one recipe call.
+  Chrome and on the server). JPEG too, via jpeg-js (same hash in Chrome and Node, baseline + progressive). GIF/WebP/SVG
+  still use the browser in the Studio ("close preview" note) and the server refuses them (415).
+  lib/makePiece.ts = the one recipe call.
 - POST /api/piece {chainId, collection, tokenId, minter}: ownerOf check first, then tokenURI -> metadata -> image
   (lib/token.ts: ipfs/ar/https/data only, public hosts only, re-checked redirects, size caps, IPFS gateway fallback;
-  set IPFS_GATEWAY to a dedicated gateway in prod), then the equation bytes (8,008 B) + sha256 hashes.
-  NOT done: EIP-712 signature (needs viem: npm install was not approved yet), rate limiting, the contract.
+  set IPFS_GATEWAY to a dedicated gateway in prod), then the equation bytes (8,008 B), keccak256 equationHash and an
+  EIP-712 mint permit (lib/permit.ts: minter, sourceChainId, collection, tokenId, equationHash, deadline 15 min;
+  domain chainId 4663) signed with MINT_SIGNER_KEY for MINT_CONTRACT (see web/.env.example; unset = no permit).
+  Tested: signature recovers the signer; a changed equation byte or another minter fails.
+  NOT done: rate limiting, the contract (must check permit, keccak(equation), one mint per source NFT, gas cap).
 - Pages: / (story + draw toy), /studio, /styles (riso, palettes, morph, print), /mint. Layout holds the
   background, MathBot, footer and SiteNav: the links sit on one pen line and an epicycle rides it to the active page.
 

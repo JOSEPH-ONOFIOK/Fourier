@@ -4,13 +4,20 @@
 // 2. fetches its metadata and image (public addresses only, size-capped)
 // 3. decodes the image with lib/image.ts and runs the mint recipe (lib/makePiece.ts)
 // 4. returns the equation bytes exactly as the contract stores them, plus hashes to audit them
-// Not done yet: the signature the contract checks (keccak256 + EIP-712 need the viem package), and
-// rate limiting. Until then this is a preview of the mint answer, not a mint permit.
+// 5. signs a mint permit (lib/permit.ts) when MINT_SIGNER_KEY and MINT_CONTRACT are set
+// Not done yet: rate limiting, and the contract that checks the permit.
 import { exactPixels } from "@/lib/image";
 import { makePiece } from "@/lib/makePiece";
 import { equationBytes } from "@/lib/equationCode";
 import { PIECE } from "@/lib/piece";
 import { readArt, readOwner, TokenError, CHAINS } from "@/lib/token";
+import { keccak256, isAddress as isViemAddress, getAddress } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { PERMIT_TYPES, PERMIT_TTL_SECONDS, permitDomain } from "@/lib/permit";
+
+// The signer key never leaves the server. Unset (local preview) = equations without permits.
+const signer = process.env.MINT_SIGNER_KEY ? privateKeyToAccount(process.env.MINT_SIGNER_KEY as `0x${string}`) : null;
+const contract = process.env.MINT_CONTRACT && isViemAddress(process.env.MINT_CONTRACT, { strict: false }) ? getAddress(process.env.MINT_CONTRACT) : null;
 
 export const maxDuration = 30;
 
@@ -34,18 +41,28 @@ export async function POST(req: Request) {
     if (owner.toLowerCase() !== body.minter.toLowerCase()) return fail("that wallet doesn't own this NFT", 403);
     const token = await readArt(chainId, body.collection, tokenId);
     const px = await exactPixels(token.imageBytes);
-    if (!px) return fail("only PNG images can be minted for now (JPEG, GIF, WebP and SVG are coming)", 415);
+    if (!px) return fail("only PNG and JPEG images can be minted for now (GIF, WebP and SVG are coming)", 415);
     const piece = makePiece(px);
     const equation = equationBytes(piece.spec, PIECE.terms);
+    const equationHash = keccak256(equation);
+    const message = {
+      minter: getAddress(body.minter), sourceChainId: BigInt(chainId), collection: getAddress(body.collection),
+      tokenId, equationHash, deadline: BigInt(Math.floor(Date.now() / 1000) + PERMIT_TTL_SECONDS),
+    };
+    const signature = signer && contract
+      ? await signer.signTypedData({ domain: permitDomain(contract), types: PERMIT_TYPES, primaryType: "Piece", message })
+      : null;
     return Response.json({
       chainId, collection: body.collection, tokenId: body.tokenId, owner,
       tokenURI: token.tokenURI, image: token.image,
       imageSha256: await sha256(token.imageBytes), // pins the exact source file
       recipe: { ...PIECE, decoder: "lib/image.ts v1" },
       equation: hex(equation), // float32 scale + int16 re/im pairs, k = -terms..terms
-      equationSha256: await sha256(equation),
+      equationHash, // keccak256, what the permit and the contract use
       bytes: equation.length,
-      signature: null, // pending: EIP-712 signature by the mint signer
+      permit: signature
+        ? { signer: signer!.address, contract, deadline: message.deadline.toString(), signature }
+        : null, // no MINT_SIGNER_KEY / MINT_CONTRACT on this server
       ms: Date.now() - t0,
     });
   } catch (e) {

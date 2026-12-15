@@ -1,6 +1,6 @@
 // Server only: reads an NFT from its chain (owner, tokenURI), then its metadata and image.
 // No wallet or keys here, only public JSON-RPC reads.
-import "server-only";
+if (typeof window !== "undefined") throw new Error("lib/token.ts runs on the server only");
 
 /** Chains whose NFTs can be turned into pieces. RPCs can be overridden with RPC_<chainId>. */
 export const CHAINS: Record<number, { name: string; rpc: string }> = {

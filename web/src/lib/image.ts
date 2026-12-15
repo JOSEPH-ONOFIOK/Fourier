@@ -4,8 +4,11 @@
 // resize images differently (tested 2026-12-15: Chrome vs OpenCV differ in 46% of bytes for a 700 px PNG).
 // PNG is lossless and inflate (DecompressionStream, built into browsers and Node) gives the same bytes
 // everywhere, and the resize below is plain arithmetic, so a PNG gives the same pixels on every device.
-// JPEG, GIF, WebP and SVG are not decoded here yet: the Studio falls back to the browser for a preview.
+// JPEG goes through jpeg-js, plain JavaScript as well, so it also decodes the same everywhere (EXIF rotation
+// is ignored on purpose: the pixels as stored). GIF, WebP and SVG are not decoded here yet: the Studio falls
+// back to the browser for a preview and the mint server refuses them.
 
+import { decode as decodeJpegJs } from "jpeg-js";
 import { SIZE } from "./fourier";
 
 export type Decoded = { w: number; h: number; rgba: Uint8Array };
@@ -157,8 +160,18 @@ export function toSquare(img: Decoded): Uint8ClampedArray {
   return out;
 }
 
+export const isJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+/** Decodes a JPEG (baseline or progressive) to 8-bit RGBA with jpeg-js. */
+export function decodeJpeg(b: Uint8Array): Decoded {
+  const d = decodeJpegJs(b, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 64, maxMemoryUsageInMB: 512 });
+  if (!d.width || !d.height || d.width > MAX_SIDE || d.height > MAX_SIDE) throw new Error("JPEG size not supported");
+  return { w: d.width, h: d.height, rgba: d.data };
+}
+
 /** Bytes of an image file -> pipeline pixels, or null when the format needs the browser (not exact). */
 export async function exactPixels(bytes: Uint8Array): Promise<Uint8ClampedArray | null> {
   if (isPng(bytes)) return toSquare(await decodePng(bytes));
+  if (isJpeg(bytes)) return toSquare(decodeJpeg(bytes));
   return null;
 }
